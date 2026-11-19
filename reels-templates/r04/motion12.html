@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 12</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04, I = U04.icons; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const S = {
+  keyMode: "solid", bg: "#0d0d0d", keyBg: "#00ff00", scale: 1, showDots: false,
+  img: { src: [], res1: [], res2: [] }, srcCount: 3,
+  names: "e4e49b...baaa81\nimage 6\nimage 7", midName: "이미지 1", vidName: "동영상 1", showTag: true, showSelect: true,
+  linkStyle: "plain", genText: "생성 중",
+  colors: { label: "#8a8a8a", line: "#4b4b4b", glow: "#1e8fff", node: "#1b1b1b", node2: "#151515", empty: "#2a2a2a", frame: "#3c3c3c", port: "#9a9a9a", dot: "#232323", shimmer: "#333333" },
+  d1: 24, d2: 30, d3: 24, d4: 56, d5: 30,
+};
+const srcs = () => { const l = (S.img.src || []).filter(o => o && o.img).slice(0, 4); return l.length ? l.map(o => o.img) : Array(clamp(+S.srcCount || 3, 1, 4)).fill(null); };
+const hasGen = () => !!(U.img(S, "img.res1") || U.img(S, "img.res2"));
+const T = () => { const a = +S.d1, b = +S.d2, c = +S.d3, d = hasGen() ? +S.d4 : 0, e = +S.d5; return { s2: a, s3: a + b, s4: a + b + c, s5: a + b + c + d, total: a + b + c + d + e }; };
+
+// ---------- 배치 (참고 화면 좌표 기준) ----------
+const SX = 128, SW = 218, MX = 584, MW = 217, VX = 903, VW = 215, GAP = 48, CY = 626;
+const DEF_H = [272, 326, 238, 280];
+function nodeH(im, w, def, lo, hi) { return im ? clamp(w / (im.naturalWidth / im.naturalHeight), lo, hi) : def; }
+function layout() {
+  const list = srcs(), hs = list.map((im, i) => nodeH(im, SW, DEF_H[i] || 260, 150, 380));
+  const tot = hs.reduce((a, b) => a + b, 0) + GAP * (hs.length - 1); let y = CY - tot / 2;
+  const src = list.map((im, i) => { const o = { x: SX, y, w: SW, h: hs[i], img: im }; y += hs[i] + GAP; return o; });
+  const r1 = U.img(S, "img.res1"), r2 = U.img(S, "img.res2");
+  const mh = nodeH(r1, MW, 385, 200, 440), vh = nodeH(r2, VW, 385, 200, 440);
+  return { src, mid: { x: MX, y: CY - mh / 2, w: MW, h: mh, img: r1 }, vid: { x: VX, y: CY - vh / 2, w: VW, h: vh, img: r2 } };
+}
+function bounds(L) { const all = [...L.src, L.mid, L.vid]; return { x0: SX - 20, x1: 1190, y0: Math.min(...all.map(o => o.y)) - 40, y1: Math.max(...all.map(o => o.y + o.h)) }; }
+
+// ---------- 그리기 도구 ----------
+function cubicPts(P) { const pts = []; for (let k = 0; k <= 60; k++) { const t = k / 60, m = 1 - t; pts.push([0, 1].map(j => m * m * m * P[0][j] + 3 * m * m * t * P[1][j] + 3 * m * t * t * P[2][j] + t * t * t * P[3][j])); }
+  const len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const L = len[len.length - 1] || 1; return { pts, t: len.map(v => v / L) }; }
+function part(Q, t0, t1) { t0 = clamp(t0); t1 = clamp(t1); if (t1 <= t0) return false; const { pts, t } = Q; let st = false; ctx.beginPath();
+  for (let i = 1; i < pts.length; i++) { if (t[i] < t0) continue; if (t[i - 1] > t1) break; const d = t[i] - t[i - 1] || 1, s0 = clamp((t0 - t[i - 1]) / d), s1 = clamp((t1 - t[i - 1]) / d);
+    const p0 = [lerp(pts[i - 1][0], pts[i][0], s0), lerp(pts[i - 1][1], pts[i][1], s0)], p1 = [lerp(pts[i - 1][0], pts[i][0], s1), lerp(pts[i - 1][1], pts[i][1], s1)]; if (!st) { ctx.moveTo(...p0); st = true; } ctx.lineTo(...p1); }
+  return st; }
+function link(P, p) {
+  if (p <= 0) return; const Q = cubicPts(P), glow = S.linkStyle === "glow";
+  if (part(Q, 0, p)) { ctx.strokeStyle = glow ? E.hexA(S.colors.glow, .8) : S.colors.line; ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.stroke(); }
+  if (glow && p < 1) { const N = 12, len = Math.min(.4, p); ctx.save(); ctx.lineCap = "round"; ctx.shadowColor = S.colors.glow; ctx.shadowBlur = 14;
+    for (let k = 0; k < N; k++) { const w = Math.sin(Math.PI * (k + .5) / N); if (!part(Q, p - len + k / N * len, p - len + (k + 1) / N * len)) continue; ctx.strokeStyle = E.hexA(S.colors.glow, .3 + .7 * w); ctx.lineWidth = 2 + 3 * w; ctx.stroke(); }
+    ctx.restore(); }
+}
+function port(x, y, a) {
+  if (a <= 0) return; const s = lerp(.4, 1, back(a)); ctx.save(); ctx.globalAlpha *= clamp(a * 2); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.fillStyle = U.green(S) ? S.keyBg : S.bg; ctx.fill(); ctx.strokeStyle = S.colors.port; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.lineWidth = 1.6; ctx.lineCap = "round"; ctx.stroke(); ctx.restore();
+}
+function label(kind, text, x, y) {
+  (kind === "video" ? I.video : I.image)(x + 10, y, 21, S.colors.label, 1.6);
+  ctx.fillStyle = S.colors.label; ctx.font = `400 19px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(text, x + 32, y + 1);
+}
+function tagIcon(x, y) { ctx.save(); ctx.translate(x, y); ctx.rotate(-Math.PI / 4); ctx.strokeStyle = S.colors.label; ctx.lineWidth = 1.8; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(-11, -6); ctx.lineTo(4, -6); ctx.lineTo(11, 0); ctx.lineTo(4, 6); ctx.lineTo(-11, 6); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.arc(3, 0, 1.8, 0, 7); ctx.stroke(); ctx.restore(); }
+function pop(o, p, fn) { if (p <= 0) return; const cx = o.x + o.w / 2, cy = o.y + o.h / 2, s = lerp(.88, 1, back(p)); ctx.save(); ctx.globalAlpha *= clamp(p * 1.8); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy); fn(); ctx.restore(); }
+function emptyNode(o, kind) {
+  const g = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h); g.addColorStop(0, S.colors.node); g.addColorStop(1, S.colors.node2);
+  E.rr(o.x, o.y, o.w, o.h, 6); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.04)"; ctx.lineWidth = 1.5; ctx.stroke();
+  (kind === "video" ? I.video : I.image)(o.x + o.w / 2, o.y + o.h / 2, 16, "#6e6e6e", 1.5);
+}
+// 결과 노드: 빈 칸 → 생성 중(반짝임 + %) → 결과가 흐릿하게 선명해짐
+function resultNode(o, kind, f, g0, g1) {
+  if (!o.img || f < g0) return emptyNode(o, kind);
+  const rv = easeInOut(prog(f, lerp(g0, g1, .72), g1));
+  if (rv < 1) { emptyNode(o, kind); ctx.save(); E.rr(o.x, o.y, o.w, o.h, 6); ctx.clip(); const sw = o.w * .7, sx = o.x - sw + ((f - g0) * 14 % (o.w + sw * 2));
+    const gr = ctx.createLinearGradient(sx, 0, sx + sw, 0); gr.addColorStop(0, E.hexA(S.colors.shimmer, 0)); gr.addColorStop(.5, E.hexA(S.colors.shimmer, 1)); gr.addColorStop(1, E.hexA(S.colors.shimmer, 0)); ctx.fillStyle = gr; ctx.fillRect(o.x, o.y, o.w, o.h); ctx.restore();
+    const pct = Math.min(99, Math.round(easeOut(prog(f, g0, lerp(g0, g1, .72))) * 99)); ctx.fillStyle = "#cfcfcf"; ctx.font = `500 19px ${E.SANS}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(`${S.genText} ${pct}%`, o.x + o.w / 2, o.y + o.h / 2 + 30); ctx.textAlign = "left"; }
+  if (rv > 0) { ctx.save(); ctx.globalAlpha *= rv; const bl = (1 - rv) * 16; if (bl > .5) ctx.filter = `blur(${bl}px)`; U.photo(o.img, o.x, o.y, o.w, o.h, 6, S.colors.node, lerp(1.06, 1, rv)); ctx.restore(); ctx.filter = "none"; }
+}
+
+function scene(f, t) {
+  const L = layout(), names = String(S.names).split("\n"), n = L.src.length;
+  // 연결선 (뒤에 깔림)
+  const end = [MX - 8, CY];
+  L.src.forEach((o, i) => { const a = [o.x + o.w + 7, o.y + o.h / 2], dx = end[0] - a[0];
+    link([a, [a[0] + dx * .5, a[1]], [end[0] - dx * .5, end[1]], end], easeInOut(prog(f, t.s2 + i * 3, t.s2 + i * 3 + 18))); });
+  const pm = L.mid, pv = L.vid, frameX = pv.x - 6, portX = frameX - 25;
+  const lp = easeInOut(prog(f, t.s3, t.s3 + 8)); if (lp > 0) { ctx.strokeStyle = S.colors.line; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(pm.x + pm.w + 7, CY); ctx.lineTo(lerp(pm.x + pm.w + 7, portX - 13, lp), CY); ctx.stroke(); }
+  if (f >= t.s3 + 8) { ctx.strokeStyle = S.colors.line; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(portX + 13, CY); ctx.lineTo(frameX, CY); ctx.stroke(); }
+  // 소스 이미지 노드
+  L.src.forEach((o, i) => pop(o, prog(f, i * 5, i * 5 + 12), () => {
+    label("image", names[i] != null && names[i] !== "" ? names[i] : `image ${i + 1}`, o.x, o.y - 27);
+    if (o.img) U.photo(o.img, o.x, o.y, o.w, o.h, 6); else { E.rr(o.x, o.y, o.w, o.h, 6); ctx.fillStyle = S.colors.empty; ctx.fill(); I.image(o.x + o.w / 2, o.y + o.h / 2, 30, "#5a5a5a", 2); }
+  }));
+  // 이미지 1 (연결선이 모이면 등장)
+  const g = t.s4, gl = +S.d4;
+  pop(pm, prog(f, t.s2 + 14, t.s2 + 26), () => { label("image", S.midName, pm.x, pm.y - 29); resultNode(pm, "image", f, g, g + gl * .55); });
+  port(portX, CY, prog(f, t.s3 + 5, t.s3 + 13));
+  // 동영상 1 (선택 테두리 + 태그)
+  pop(pv, prog(f, t.s3 + 8, t.s3 + 20), () => {
+    label("video", S.vidName, pv.x + 2, pv.y - 28); if (S.showTag) tagIcon(pv.x + pv.w - 16, pv.y - 28);
+    resultNode(pv, "video", f, g + gl * .4, g + gl);
+    const sa = S.showSelect ? easeOut(prog(f, t.s3 + 14, t.s3 + 22)) : 0;
+    if (sa > 0) { ctx.save(); ctx.globalAlpha *= sa; E.rr(pv.x - 6, pv.y - 6, pv.w + 12, pv.h + 12, 11); ctx.strokeStyle = S.colors.frame; ctx.lineWidth = 2.4; ctx.stroke(); ctx.restore(); }
+  });
+  port(pv.x + pv.w + 30, CY, prog(f, t.s3 + 16, t.s3 + 24));
+  return L;
+}
+
+E.start({
+  title: "모션 12 · 이미지 3장 → 이미지 → 동영상 노드 연결", group: "릴스04 템플릿", file: "motion12", state: S, alpha: true,
+  intro: "캔버스에 참조 이미지 노드가 하나씩 뜨고, 연결선이 '이미지 1' 노드로 모여요. 이어서 + 포트와 선택된 '동영상 1' 노드가 나와요. 결과 이미지·영상을 넣으면 '생성 중' 뒤에 결과가 드러나요.",
+  sections: [
+    { title: "공통", rows: [...U.bgRows, [{ type: "number", key: "scale", label: "크기 배율", min: .4, max: 1.4 }, { type: "bool", key: "showDots", label: "점 격자" }]] },
+    { title: "① 참조 이미지 노드", durKey: "1", hint: "이미지를 넣은 만큼 노드가 생겨요 (최대 4장). 비우면 아래 개수만큼 빈 칸. 노드 높이는 이미지 비율을 따라가요.",
+      rows: [[{ type: "images", key: "img.src", label: "참조 이미지 (최대 4장)", max: 4 }], [{ type: "textarea", key: "names", label: "이름 (줄마다 하나, 위에서부터)" }],
+        [{ type: "number", key: "srcCount", label: "빈 칸 개수 (이미지 없을 때)", min: 1, max: 4 }, { type: "number", key: "d1", label: "길이 (프레임)", min: 8, max: 90 }]] },
+    { title: "② 연결선 → 이미지 1", durKey: "2",
+      rows: [[{ type: "select", key: "linkStyle", label: "연결선", options: [["plain", "회색 선"], ["glow", "파란 빛이 따라가는 선"]] }, { key: "midName", label: "가운데 노드 이름" }],
+        [{ type: "number", key: "d2", label: "길이 (프레임)", min: 10, max: 90 }]] },
+    { title: "③ 동영상 노드", durKey: "3",
+      rows: [[{ key: "vidName", label: "동영상 노드 이름" }, { type: "bool", key: "showTag", label: "태그 아이콘" }, { type: "bool", key: "showSelect", label: "선택 테두리" }],
+        [{ type: "number", key: "d3", label: "길이 (프레임)", min: 10, max: 90 }]] },
+    { title: "④ 생성 (선택)", durKey: "4", hint: "결과를 넣으면 '생성 중 %' 반짝임 뒤에 드러나요. 둘 다 비우면 이 단계는 건너뛰고 빈 노드로 끝나요. 노드 높이는 결과 비율을 따라가요.",
+      rows: [[{ type: "images", key: "img.res1", label: "이미지 1 결과", max: 1 }, { type: "images", key: "img.res2", label: "동영상 1 결과 (영상 가능)", max: 1, video: true }],
+        [{ key: "genText", label: "생성 중 글자" }, { type: "number", key: "d4", label: "길이 (프레임)", min: 12, max: 200 }]] },
+    { title: "⑤ 끝 유지", durKey: "5",
+      rows: [[{ type: "number", key: "d5", label: "길이 (프레임)", min: 0, max: 200 }],
+        [{ type: "sub", label: "색상" }], [{ type: "color", key: "colors.line", label: "연결선" }, { type: "color", key: "colors.glow", label: "빛 선" }],
+        [{ type: "color", key: "colors.node", label: "빈 노드" }, { type: "color", key: "colors.label", label: "이름 글자" }], [{ type: "color", key: "colors.frame", label: "선택 테두리" }, { type: "color", key: "colors.dot", label: "점 격자" }]] },
+  ],
+  images: { "img.src": [], "img.res1": [], "img.res2": [] },
+  durations: { 1: S => +S.d1, 2: S => +S.d2, 3: S => +S.d3, 4: S => hasGen() ? +S.d4 : 0, 5: S => +S.d5 },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T(); U.bg(S);
+    if (S.showDots && !U.green(S)) { ctx.fillStyle = S.colors.dot; for (let y = 20; y < H; y += 40) for (let x = 20; x < W; x += 40) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); } }
+    const B = bounds(layout()), bw = B.x1 - B.x0, bh = B.y1 - B.y0, k = (+S.scale || 1) * Math.min(W * .92 / bw, H * .82 / bh);
+    const p = easeOut(prog(f, 0, 16)), K = k * lerp(.97, 1, p);
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(K, K); ctx.translate(-(B.x0 + bw / 2), -(B.y0 + bh / 2)); scene(f, t); ctx.restore();
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
