@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 12</title>
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
-<script src="engine.js"></script><script src="common.js"></script></head>
+<script src="engine.js"></script><script src="common.js"></script><script src="flowlink.js"></script></head>
 <body>
 <script>
 const E = Engine, U = U04, I = U04.icons; let ctx;
@@ -11,7 +11,7 @@ const S = {
   keyMode: "solid", bg: "#0d0d0d", keyBg: "#00ff00", scale: 1, showDots: false,
   img: { src: [], res1: [], res2: [] }, srcCount: 3,
   names: "e4e49b...baaa81\nimage 6\nimage 7", midName: "이미지 1", vidName: "동영상 1", showTag: true, showSelect: true,
-  linkStyle: "plain", genText: "생성 중",
+  linkStyle: "glow", flowLoop: true, flowSec: 2.2, genText: "생성 중",
   colors: { label: "#8a8a8a", line: "#4b4b4b", glow: "#1e8fff", node: "#1b1b1b", node2: "#151515", empty: "#2a2a2a", frame: "#3c3c3c", port: "#9a9a9a", dot: "#232323", shimmer: "#333333" },
   d1: 24, d2: 30, d3: 24, d4: 56, d5: 30,
   // ⑥ 툴바 + 메뉴 (모션 10과 같은 모양)
@@ -19,7 +19,14 @@ const S = {
   items: "세그먼트 편집 ✦\n~크리에이티브 업스케일 ✦\n|\n동영상 편집 ✦\n~연장 ✦\n프레임 캡처 ⌄\n모션 캡처\n길이 다듬기\n오디오 추출\n추가 도구 ⌄\n에이전트에게 요청 ⌄\n|\n(아이콘)\n(아이콘)",
   startItem: 5, clickItem: 10, menu: "이 동영상 분석하기\n아이디어 얻기", pick: true, pickItem: "2", pillR: 26,
   tbColors: { bar: "#1c1c1c", text: "#ececec", icon: "#ececec", sparkle: "#2f9bff", hover: "#ffffff", line: "#3a3a3a", pill: "#2a2a2a", pillText: "#ececec" },
-  dA: 26, dB: 14, dC: 70, dD: 28, dE: 40,
+  dA: 34, dB: 38, dC: 70, dD: 28, dE: 40,
+  // ⑦ 에이전트 채팅 팝업
+  showChat: true, chatW: 1180, chatTitle: "새 채팅", chatAsk: "a3b32...ae740 에 프롬프트를 알려주세요", chatThink: "생각을 정리하는 중...",
+  ansTitle: "🎬 1. Animate this scene into a short fun video",
+  ansBody: "This is the most natural continuation: we can generate a 6-10s looping clip where the floating grumpy cat wiggles its paws, gives the girl a silly little head boop, and she reacts with a surprised laugh. The animation will preserve the exact soft plush texture, pastel minimalist room aesthetic, and character design, perfect for a short social media clip.",
+  chatHint: "아이디어나 스크립트로 시작하세요. @ 기호를 사용하여 요소를 멘션하거나 \"/\"를 입력하여 스킬을 사용하세요.", chatModel: "Dola Seed 2.0 Lite", chatFoot: "AI 생성 콘텐츠",
+  chatColors: { panel: "#1e1e1e", bubble: "#2c2c2c", input: "#262626", text: "#ececec", sub: "#8a8a8a", spin: "#2f9bff", dim: "#000000" },
+  dF: 36, dG: 96,
 };
 const srcs = () => { const l = (S.img.src || []).filter(o => o && o.img).slice(0, 4); return l.length ? l.map(o => o.img) : Array(clamp(+S.srcCount || 3, 1, 4)).fill(null); };
 const hasGen = () => !!(U.img(S, "img.res1") || U.img(S, "img.res2"));
@@ -27,7 +34,8 @@ const T = () => { const a = +S.d1, b = +S.d2, c = +S.d3, d = hasGen() ? +S.d4 : 
   const o = { s2: a, s3: a + b, s4: a + b + c, s5 };
   if (!S.showTool) return { ...o, total: s5 + e };
   const clk0 = s5 + +S.dA - 4, s7 = s5 + +S.dA + +S.dB, click = s7 + +S.dC + 2, s9 = click + +S.dD, click2 = s9 + Math.round(+S.dE * .62);
-  return { ...o, clk0, s7, click, s9, click2, total: s9 + (S.pick ? +S.dE : 0) + e }; };
+  const tEnd = s9 + (S.pick ? +S.dE : 0), chat = !!(S.pick && S.showChat), c0 = click2 + 10, cEnd = chat ? Math.max(tEnd, c0 + +S.dF + +S.dG) : tEnd;
+  return { ...o, clk0, s7, click, s9, click2, tEnd, chat, c0, total: cEnd + e }; };
 
 // ---------- 배치 (참고 화면 좌표 기준) ----------
 const SX = 128, SW = 218, MX = 584, MW = 217, VX = 903, VW = 215, GAP = 48, CY = 626;
@@ -50,8 +58,9 @@ function part(Q, t0, t1) { t0 = clamp(t0); t1 = clamp(t1); if (t1 <= t0) return 
   for (let i = 1; i < pts.length; i++) { if (t[i] < t0) continue; if (t[i - 1] > t1) break; const d = t[i] - t[i - 1] || 1, s0 = clamp((t0 - t[i - 1]) / d), s1 = clamp((t1 - t[i - 1]) / d);
     const p0 = [lerp(pts[i - 1][0], pts[i][0], s0), lerp(pts[i - 1][1], pts[i][1], s0)], p1 = [lerp(pts[i - 1][0], pts[i][0], s1), lerp(pts[i - 1][1], pts[i][1], s1)]; if (!st) { ctx.moveTo(...p0); st = true; } ctx.lineTo(...p1); }
   return st; }
-function link(P, p) {
-  if (p <= 0) return; const Q = cubicPts(P), glow = S.linkStyle === "glow";
+function link(P, p, f, done) {
+  if (p <= 0) return null;
+  if (S.linkStyle === "glow") return FlowLink.draw(ctx, [...P[0], ...P[1], ...P[2], ...P[3]], p, { color: S.colors.glow, width: 3, f, fps: FPS, loop: S.flowLoop, sec: S.flowSec, done, scale: 1 }); const Q = cubicPts(P), glow = S.linkStyle === "glow";
   if (part(Q, 0, p)) { ctx.strokeStyle = glow ? E.hexA(S.colors.glow, .8) : S.colors.line; ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.stroke(); }
   if (glow && p < 1) { const N = 12, len = Math.min(.4, p); ctx.save(); ctx.lineCap = "round"; ctx.shadowColor = S.colors.glow; ctx.shadowBlur = 14;
     for (let k = 0; k < N; k++) { const w = Math.sin(Math.PI * (k + .5) / N); if (!part(Q, p - len + k / N * len, p - len + (k + 1) / N * len)) continue; ctx.strokeStyle = E.hexA(S.colors.glow, .3 + .7 * w); ctx.lineWidth = 2 + 3 * w; ctx.stroke(); }
@@ -89,10 +98,12 @@ function scene(f, t) {
   // 연결선 (뒤에 깔림)
   const end = [MX - 8, CY];
   L.src.forEach((o, i) => { const a = [o.x + o.w + 7, o.y + o.h / 2], dx = end[0] - a[0];
-    link([a, [a[0] + dx * .5, a[1]], [end[0] - dx * .5, end[1]], end], easeInOut(prog(f, t.s2 + i * 3, t.s2 + i * 3 + 18))); });
-  const pm = L.mid, pv = L.vid, frameX = pv.x - 6, portX = frameX - 25;
-  const lp = easeInOut(prog(f, t.s3, t.s3 + 8)); if (lp > 0) { ctx.strokeStyle = S.colors.line; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(pm.x + pm.w + 7, CY); ctx.lineTo(lerp(pm.x + pm.w + 7, portX - 13, lp), CY); ctx.stroke(); }
-  if (f >= t.s3 + 8) { ctx.strokeStyle = S.colors.line; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(portX + 13, CY); ctx.lineTo(frameX, CY); ctx.stroke(); }
+    link([a, [a[0] + dx * .5, a[1]], [end[0] - dx * .5, end[1]], end], easeInOut(prog(f, t.s2 + i * 3, t.s2 + i * 3 + 18)), f, t.s2 + i * 3 + 18); });
+  const pm = L.mid, pv = L.vid, frameX = pv.x - 6, portX = frameX - 25, glow = S.linkStyle === "glow";
+  const lp = easeInOut(prog(f, t.s3, t.s3 + 10)), m0 = [pm.x + pm.w + 7, CY], m1 = [portX - 13, CY];
+  if (glow) link([m0, [lerp(m0[0], m1[0], .33), CY], [lerp(m0[0], m1[0], .66), CY], m1], lp, f, t.s3 + 10);
+  else if (lp > 0) { ctx.strokeStyle = S.colors.line; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(...m0); ctx.lineTo(lerp(m0[0], m1[0], lp), CY); ctx.stroke(); }
+  if (f >= t.s3 + 10) { ctx.strokeStyle = glow ? E.hexA(S.colors.glow, .85) : S.colors.line; ctx.lineWidth = glow ? 3 : 2.2; ctx.beginPath(); ctx.moveTo(portX + 13, CY); ctx.lineTo(frameX, CY); ctx.stroke(); }
   // 소스 이미지 노드
   L.src.forEach((o, i) => pop(o, prog(f, i * 5, i * 5 + 12), () => {
     label("image", names[i] != null && names[i] !== "" ? names[i] : `image ${i + 1}`, o.x, o.y - 27);
@@ -164,17 +175,69 @@ function drawItem(it, hover, active, press, flip) {
   ctx.restore();
 }
 
+// ---------- ⑦ 에이전트 채팅 팝업 (창 안 좌표: 524 × 876, 너비 chatW 에 맞춰 확대) ----------
+function wrap(text, maxW) { const out = []; for (const para of String(text).split("\n")) { let line = ""; for (const w of para.split(/(\s+)/)) { if (!w) continue; const tryL = line + w; if (line && ctx.measureText(tryL.trimEnd()).width > maxW) { out.push(line.trimEnd()); line = w.trimStart(); } else line = tryL; }
+  if (ctx.measureText(line).width > maxW) { let cur = ""; for (const ch of line) { if (ctx.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; } line = cur; } out.push(line.trimEnd()); } return out; }
+function chatPanel(f, t) {
+  const c = S.chatColors, c0 = t.c0, a = prog(f, c0, c0 + 16); if (a <= 0) return;
+  const dim = easeOut(prog(f, c0 - 4, c0 + 12));
+  if (!U.green(S)) { ctx.fillStyle = E.hexA(c.dim, .55 * dim); ctx.fillRect(0, 0, W, H); }
+  const PW = 524, PHt = 876, k = (+S.chatW || 1180) / PW, s = lerp(.9, 1, back(a));
+  ctx.save(); ctx.globalAlpha *= easeOut(clamp(a * 1.5)); ctx.translate(W / 2, H / 2 + lerp(90, 0, easeOut(a))); ctx.scale(k * s, k * s); ctx.translate(-PW / 2, -PHt / 2);
+  U.shadow(S, () => { E.rr(0, 0, PW, PHt, 26); ctx.fillStyle = c.panel; ctx.fill(); }, 40, 16, "rgba(0,0,0,.6)");
+  E.rr(0, 0, PW, PHt, 26); ctx.fillStyle = c.panel; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.09)"; ctx.lineWidth = 1.2; ctx.stroke();
+  const T_ = (txt, x, y, size, col, wt = 400, al = "left") => { ctx.font = `${wt} ${size}px ${E.SANS}`; ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = "middle"; ctx.fillText(txt, x, y); ctx.textAlign = "left"; };
+  const line = (col, lw, fn) => { ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath(); fn(); ctx.stroke(); ctx.restore(); };
+  // 머리말
+  T_(S.chatTitle, 22, 34, 17, c.text, 700); ctx.font = `700 17px ${E.SANS}`; const tw = ctx.measureText(S.chatTitle).width;
+  line(c.text, 1.8, () => { ctx.moveTo(tw + 30, 33); ctx.lineTo(tw + 34, 37); ctx.lineTo(tw + 38, 33); });
+  line(c.text, 1.7, () => { ctx.roundRect(377, 24, 20, 15, 5); ctx.moveTo(381, 39); ctx.lineTo(380, 44); ctx.lineTo(386, 39); });
+  line(c.text, 1.7, () => { ctx.arc(437, 34, 9.5, Math.PI * .1, Math.PI * 1.6); ctx.moveTo(429, 41); ctx.lineTo(427, 45); ctx.lineTo(432, 43); ctx.moveTo(443, 21); ctx.lineTo(443, 29); ctx.moveTo(439, 25); ctx.lineTo(447, 25); });
+  line(c.text, 1.7, () => { ctx.moveTo(481, 41); ctx.lineTo(497, 25); ctx.moveTo(489, 25); ctx.lineTo(497, 25); ctx.lineTo(497, 33); ctx.moveTo(481, 33); ctx.lineTo(481, 41); ctx.lineTo(489, 41); });
+  // 보낸 질문 말풍선
+  const ub = easeOut(prog(f, c0 + 8, c0 + 18));
+  if (ub > 0) { ctx.save(); ctx.globalAlpha *= ub; ctx.translate(0, lerp(16, 0, ub)); ctx.font = `400 15.5px ${E.SANS}`; const aw = ctx.measureText(S.chatAsk).width, bw = Math.min(480, aw + 66), bx = 504 - bw;
+    E.rr(bx, 97, bw, 58, 14); ctx.fillStyle = c.bubble; ctx.fill();
+    const th = U.img(S, "img.res2") || U.img(S, "img.res1"); if (th) U.photo(th, bx + 20, 116, 15, 20, 3); else { E.rr(bx + 20, 116, 15, 20, 3); const g = ctx.createLinearGradient(0, 116, 0, 136); g.addColorStop(0, "#d23a3a"); g.addColorStop(1, "#8e1b22"); ctx.fillStyle = g; ctx.fill(); }
+    T_(S.chatAsk, bx + 45, 127, 15.5, "#f0f0f0"); ctx.restore(); }
+  // 생각 중 (돌아가는 원)
+  const th = easeOut(prog(f, c0 + 16, c0 + 24));
+  if (th > 0) { ctx.save(); ctx.globalAlpha *= th; const ang = f * .32;
+    line(E.hexA(c.spin, .25), 2.4, () => ctx.arc(43, 196, 8.5, 0, 7)); line(c.spin, 2.4, () => ctx.arc(43, 196, 8.5, ang, ang + 3.6));
+    T_(S.chatThink, 64, 196, 16, c.text, 700); ctx.restore(); }
+  // 답 (첫 줄 → 본문 한 글자씩)
+  const aS = c0 + +S.dF, at = easeOut(prog(f, aS, aS + 8));
+  if (at > 0) { ctx.save(); ctx.globalAlpha *= at; T_(S.ansTitle, 34, 232 + lerp(8, 0, at), 15.5, c.text); ctx.restore(); }
+  ctx.font = `400 15.5px ${E.SANS}`; const lines = wrap(S.ansBody, 456), total = lines.reduce((s, l) => s + [...l].length, 0);
+  let n = Math.floor(total * prog(f, aS + 6, aS + Math.max(10, +S.dG - 6)));
+  lines.forEach((l, i) => { if (n <= 0) return; const ch = [...l], sh = ch.slice(0, n).join(""); n -= ch.length; T_(sh, 34, 272 + i * 26, 15.5, "#e6e6e6"); });
+  // 입력창
+  E.rr(12, 646, 500, 161, 18); ctx.fillStyle = c.input; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.05)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.font = `400 15.5px ${E.SANS}`; wrap(S.chatHint, 460).slice(0, 2).forEach((l, i) => T_(l, 30, 675 + i * 27, 15.5, c.sub));
+  const ic = "#cfcfcf", iy = 776;
+  line(ic, 1.7, () => { ctx.moveTo(40, iy); ctx.lineTo(54, iy); ctx.moveTo(47, iy - 7); ctx.lineTo(47, iy + 7); });
+  line(ic, 1.7, () => { ctx.moveTo(86, iy - 4); ctx.lineTo(102, iy - 4); ctx.moveTo(86, iy + 4); ctx.lineTo(102, iy + 4); ctx.moveTo(91, iy - 7); ctx.lineTo(91, iy - 1); ctx.moveTo(97, iy + 1); ctx.lineTo(97, iy + 7); });
+  line(ic, 1.7, () => { ctx.moveTo(134, iy + 8); ctx.lineTo(145, iy - 3); ctx.moveTo(143, iy - 9); ctx.lineTo(143, iy - 5); ctx.moveTo(141, iy - 7); ctx.lineTo(145, iy - 7); ctx.moveTo(149, iy - 1); ctx.lineTo(149, iy + 3); ctx.moveTo(147, iy + 1); ctx.lineTo(151, iy + 1); });
+  T_("@", 188, iy, 18, ic, 500, "center");
+  ctx.font = `500 15px ${E.SANS}`; const mw = ctx.measureText(S.chatModel).width, mx1 = 452, mx0 = mx1 - mw - 54;
+  E.rr(mx0, 754, mx1 - mx0, 44, 12); ctx.fillStyle = "#2f2f2f"; ctx.fill(); T_(S.chatModel, mx0 + 14, iy, 15, c.text, 500);
+  line(c.text, 1.6, () => { ctx.moveTo(mx1 - 27, iy - 2); ctx.lineTo(mx1 - 23, iy + 2); ctx.lineTo(mx1 - 19, iy - 2); });
+  ctx.beginPath(); ctx.arc(479, iy, 19, 0, 7); ctx.fillStyle = "#ffffff"; ctx.fill(); E.rr(474, iy - 5, 10, 10, 2); ctx.fillStyle = "#111"; ctx.fill();
+  T_(S.chatFoot, PW / 2, 853, 11, "#6a6a6a", 400, "center");
+  ctx.restore();
+}
 
 E.start({
   title: "모션 12 · 이미지 3장 → 이미지 → 동영상 노드 연결", group: "릴스04 템플릿", file: "motion12", state: S, alpha: true,
-  intro: "캔버스에 참조 이미지 노드가 하나씩 뜨고, 연결선이 '이미지 1' 노드로 모여요. 이어서 + 포트와 선택된 '동영상 1' 노드가 나와요. 결과 이미지·영상을 넣으면 '생성 중' 뒤에 결과가 드러나요. 그다음 커서가 '동영상 1'을 누르면 위에 툴바가 뜨고, 훑다가 '에이전트에게 요청'을 눌러 팝업 메뉴에서 '아이디어 얻기'를 골라요 (모션 10과 같은 툴바).",
+  intro: "캔버스에 참조 이미지 노드가 하나씩 뜨고, 연결선이 '이미지 1' 노드로 모여요. 이어서 + 포트와 선택된 '동영상 1' 노드가 나와요. 결과 이미지·영상을 넣으면 '생성 중' 뒤에 결과가 드러나요. 그다음 커서가 '동영상 1'을 누르면 위에 툴바가 뜨고, 훑다가 '에이전트에게 요청'을 눌러 팝업 메뉴에서 '아이디어 얻기'를 골라요 (모션 10과 같은 툴바). 그러면 에이전트 채팅 창이 떠서 답을 써 내려가요.",
   sections: [
     { title: "공통", rows: [...U.bgRows, [{ type: "number", key: "scale", label: "크기 배율", min: .4, max: 1.4 }, { type: "bool", key: "showDots", label: "점 격자" }]] },
     { title: "① 참조 이미지 노드", durKey: "1", hint: "이미지를 넣은 만큼 노드가 생겨요 (최대 4장). 비우면 아래 개수만큼 빈 칸. 노드 높이는 이미지 비율을 따라가요.",
       rows: [[{ type: "images", key: "img.src", label: "참조 이미지 (최대 4장)", max: 4 }], [{ type: "textarea", key: "names", label: "이름 (줄마다 하나, 위에서부터)" }],
         [{ type: "number", key: "srcCount", label: "빈 칸 개수 (이미지 없을 때)", min: 1, max: 4 }, { type: "number", key: "d1", label: "길이 (프레임)", min: 8, max: 90 }]] },
     { title: "② 연결선 → 이미지 1", durKey: "2",
-      rows: [[{ type: "select", key: "linkStyle", label: "연결선", options: [["plain", "회색 선"], ["glow", "파란 빛이 따라가는 선"]] }, { key: "midName", label: "가운데 노드 이름" }],
+      rows: [[{ type: "select", key: "linkStyle", label: "연결선", options: [["glow", "파란 빛이 흐르는 선"], ["plain", "회색 선"]] }, { key: "midName", label: "가운데 노드 이름" }],
+        [{ type: "bool", key: "flowLoop", label: "연결 뒤에도 빛이 계속 흐름" }, { type: "number", key: "flowSec", label: "빛 한 바퀴 (초)", min: .5, max: 8 }],
         [{ type: "number", key: "d2", label: "길이 (프레임)", min: 10, max: 90 }]] },
     { title: "③ 동영상 노드", durKey: "3",
       rows: [[{ key: "vidName", label: "동영상 노드 이름" }, { type: "bool", key: "showTag", label: "태그 아이콘" }, { type: "bool", key: "showSelect", label: "선택 테두리" }],
@@ -192,13 +255,21 @@ E.start({
         [{ type: "number", key: "dD", label: "메뉴 펼침", min: 6, max: 120 }, { type: "number", key: "dE", label: "항목 고르기", min: 10, max: 120 }],
         [{ type: "color", key: "tbColors.bar", label: "툴바" }, { type: "color", key: "tbColors.pill", label: "메뉴 버튼" }],
         [{ type: "color", key: "tbColors.text", label: "글자" }, { type: "color", key: "tbColors.sparkle", label: "파란 별" }]] },
+    { title: "⑦ 에이전트 채팅 팝업", durKey: "7", hint: "메뉴 항목을 고르면 채팅 창이 떠요. 질문 말풍선 → '생각을 정리하는 중' → 답이 한 글자씩 써져요. 말풍선 썸네일은 동영상 1 결과 (없으면 이미지 1 결과)가 들어가요. '메뉴 항목 클릭하기'가 켜져 있어야 나와요.",
+      rows: [[{ type: "bool", key: "showChat", label: "채팅 팝업 띄우기" }, { type: "number", key: "chatW", label: "창 너비 (px)", min: 700, max: 1400 }],
+        [{ key: "chatTitle", label: "창 제목" }, { key: "chatModel", label: "모델 이름" }],
+        [{ key: "chatAsk", label: "보낸 질문" }, { key: "chatThink", label: "생각 중 글자" }],
+        [{ key: "ansTitle", label: "답 첫 줄" }, { key: "chatFoot", label: "맨 아래 글자" }],
+        [{ type: "textarea", key: "ansBody", label: "답 본문" }], [{ type: "textarea", key: "chatHint", label: "입력창 안내 글자" }],
+        [{ type: "number", key: "dF", label: "창 등장 + 생각 중", min: 10, max: 120 }, { type: "number", key: "dG", label: "답 타이핑", min: 10, max: 400 }],
+        [{ type: "color", key: "chatColors.panel", label: "창 배경" }, { type: "color", key: "chatColors.spin", label: "로딩 원" }]] },
     { title: "⑤ 끝 유지", durKey: "5",
       rows: [[{ type: "number", key: "d5", label: "길이 (프레임)", min: 0, max: 200 }],
         [{ type: "sub", label: "색상" }], [{ type: "color", key: "colors.line", label: "연결선" }, { type: "color", key: "colors.glow", label: "빛 선" }],
         [{ type: "color", key: "colors.node", label: "빈 노드" }, { type: "color", key: "colors.label", label: "이름 글자" }], [{ type: "color", key: "colors.frame", label: "선택 테두리" }, { type: "color", key: "colors.dot", label: "점 격자" }]] },
   ],
   images: { "img.src": [], "img.res1": [], "img.res2": [] },
-  durations: { 1: S => +S.d1, 2: S => +S.d2, 3: S => +S.d3, 4: S => hasGen() ? +S.d4 : 0, 6: S => { if (!S.showTool) return 0; const t = T(); return t.total - t.s5 - +S.d5; }, 5: S => +S.d5 },
+  durations: { 1: S => +S.d1, 2: S => +S.d2, 3: S => +S.d3, 4: S => hasGen() ? +S.d4 : 0, 6: S => { if (!S.showTool) return 0; const t = T(); return t.tEnd - t.s5; }, 7: S => { const t = T(); return S.showTool && t.chat ? t.total - +S.d5 - t.tEnd : 0; }, 5: S => +S.d5 },
   length: () => T().total,
   render(f) {
     ctx = E.ctx; const t = T(); U.bg(S);
@@ -224,19 +295,19 @@ E.start({
     const steps = Math.max(1, Math.abs(ib - ia)), q = prog(f - t.s7, 0, +S.dC) * steps, seg = Math.min(steps - 1, Math.floor(q)), dir = ib >= ia ? 1 : -1;
     const i0 = ia + dir * seg, i1 = ia + dir * Math.min(steps, seg + 1), barX = ia === ib ? cen(ia) : lerp(cen(i0), cen(i1), easeInOut(q - seg));
     const [bx, by] = TB(barX, BH / 2), [px, py] = P ? TB(P.x + 60 + P.w * .25, P.y + PH / 2) : [bx, by];
-    const e0 = easeInOut(prog(f, t.s5 + 2, clk0)), m0 = easeInOut(prog(f, clk0 + 10, t.s7));
+    const e0 = easeInOut(prog(f, t.s5 + 2, clk0)), m0 = easeInOut(prog(f, clk0 + 14, t.s7));
     let curX = lerp(W * .88, vx, e0), curY = lerp(H + 120, vy, e0); curX = lerp(curX, bx, m0); curY = lerp(curY, by, m0); curX = lerp(curX, px, mv); curY = lerp(curY, py, mv);
     // ---- 카메라: 노드 클릭 때부터 커서 쪽으로 확대, 툴바 양 끝은 화면 밖으로 안 빠지게
-    const Z = Math.max(1, +S.toolZoom || 1), zf = easeInOut(prog(f, t.s5 + 4, clk0 + 6)), z = 1 + (Z - 1) * zf;
+    const Z = Math.max(1, +S.toolZoom || 1), zf = easeInOut(prog(f, clk0 - 6, t.s7 + 4)), z0 = 1 + (Z - 1) * zf, zc = t.chat ? easeInOut(prog(f, t.c0 - 4, t.c0 + 16)) : 0, z = lerp(z0, 1, zc);
     const halfW = W / (2 * z), tbL = tbX - 20, tbR = tbX + width * kT + 20;
     let Fx = curX; Fx = tbR - tbL > 2 * halfW ? clamp(Fx, tbL + halfW, tbR - halfW) : (tbL + tbR) / 2;
     const tbMid = tbY + (BH * kT + menuH * kT * open) / 2, Fy = lerp(curY, tbMid, clamp(m0 + open));
-    const cx = lerp(W / 2, Fx, zf), cy = lerp(H / 2, Fy, zf);
+    const cx = lerp(lerp(W / 2, Fx, zf), W / 2, zc), cy = lerp(lerp(H / 2, Fy, zf), H / 2, zc);
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(K, K); ctx.translate(-ocx, -ocy); scene(f, t); ctx.restore();
     U.ripple(vx, vy, prog(f, clk0, clk0 + 16), "#ffffff", 60);
     // ---- 툴바 (노드 클릭 뒤 위로 톡)
-    const tp = back(prog(f, clk0 + 2, clk0 + 14)), ta = clamp(prog(f, clk0 + 2, clk0 + 8));
+    const tp = back(prog(f, clk0 + 6, clk0 + 24)), ta = easeOut(prog(f, clk0 + 6, clk0 + 16));
     if (ta > 0) {
       ctx.save(); ctx.globalAlpha = ta; ctx.translate(tbX, tbY); ctx.scale(kT, kT);
       ctx.translate(width / 2, BH); ctx.scale(lerp(.92, 1, tp), lerp(.92, 1, tp)); ctx.translate(-width / 2, -BH + lerp(30, 0, clamp(tp)));
@@ -271,6 +342,7 @@ E.start({
     const inA = easeOut(prog(f, t.s5 + 2, t.s5 + 10)), end = S.pick ? click2 : click, out = easeIn(prog(f, end + 10, end + 24));
     U.arrow(curX + 4, curY + 6 + out * 120, 1.5 / z * 1.25, inA * (1 - out), Math.max(press0, press, press2), U.green(S));
     ctx.restore();
+    if (t.chat) chatPanel(f, t);
   },
 });
 </script>
