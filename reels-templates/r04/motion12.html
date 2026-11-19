@@ -11,7 +11,7 @@ const S = {
   keyMode: "solid", bg: "#0d0d0d", keyBg: "#00ff00", scale: 1, showDots: false,
   img: { src: [], res1: [], res2: [] }, srcCount: 3,
   names: "e4e49b...baaa81\nimage 6\nimage 7", midName: "이미지 1", vidName: "동영상 1", showTag: true, showSelect: true,
-  linkStyle: "glow", flowLoop: true, flowSec: 2.2, genText: "생성 중",
+  flowStyle: "glow", flowLoop: true, flowSec: 2.2, genText: "생성 중",
   colors: { label: "#8a8a8a", line: "#4b4b4b", glow: "#1e8fff", node: "#1b1b1b", node2: "#151515", empty: "#2a2a2a", frame: "#3c3c3c", port: "#9a9a9a", dot: "#232323", shimmer: "#333333" },
   d1: 24, d2: 30, d3: 24, d4: 56, d5: 30,
   // ⑥ 툴바 + 메뉴 (모션 10과 같은 모양)
@@ -19,7 +19,7 @@ const S = {
   items: "세그먼트 편집 ✦\n~크리에이티브 업스케일 ✦\n|\n동영상 편집 ✦\n~연장 ✦\n프레임 캡처 ⌄\n모션 캡처\n길이 다듬기\n오디오 추출\n추가 도구 ⌄\n에이전트에게 요청 ⌄\n|\n(아이콘)\n(아이콘)",
   startItem: 5, clickItem: 10, menu: "이 동영상 분석하기\n아이디어 얻기", pick: true, pickItem: "2", pillR: 26,
   tbColors: { bar: "#1c1c1c", text: "#ececec", icon: "#ececec", sparkle: "#2f9bff", hover: "#ffffff", line: "#3a3a3a", pill: "#2a2a2a", pillText: "#ececec" },
-  dA: 34, dB: 38, dC: 70, dD: 28, dE: 40,
+  dClick: 34, dTool: 38, dC: 70, dD: 28, dE: 40,
   // ⑦ 에이전트 채팅 팝업
   showChat: true, chatW: 1180, chatTitle: "새 채팅", chatAsk: "a3b32...ae740 에 프롬프트를 알려주세요", chatThink: "생각을 정리하는 중...",
   ansTitle: "🎬 1. Animate this scene into a short fun video",
@@ -33,7 +33,7 @@ const hasGen = () => !!(U.img(S, "img.res1") || U.img(S, "img.res2"));
 const T = () => { const a = +S.d1, b = +S.d2, c = +S.d3, d = hasGen() ? +S.d4 : 0, e = +S.d5, s5 = a + b + c + d;
   const o = { s2: a, s3: a + b, s4: a + b + c, s5 };
   if (!S.showTool) return { ...o, total: s5 + e };
-  const clk0 = s5 + +S.dA - 4, s7 = s5 + +S.dA + +S.dB, click = s7 + +S.dC + 2, s9 = click + +S.dD, click2 = s9 + Math.round(+S.dE * .62);
+  const clk0 = s5 + +S.dClick - 4, s7 = s5 + +S.dClick + +S.dTool, click = s7 + +S.dC + 2, s9 = click + +S.dD, click2 = s9 + Math.round(+S.dE * .62);
   const tEnd = s9 + (S.pick ? +S.dE : 0), chat = !!(S.pick && S.showChat), c0 = click2 + 10, cEnd = chat ? Math.max(tEnd, c0 + +S.dF + +S.dG) : tEnd;
   return { ...o, clk0, s7, click, s9, click2, tEnd, chat, c0, total: cEnd + e }; };
 
@@ -60,7 +60,7 @@ function part(Q, t0, t1) { t0 = clamp(t0); t1 = clamp(t1); if (t1 <= t0) return 
   return st; }
 function link(P, p, f, done) {
   if (p <= 0) return null;
-  if (S.linkStyle === "glow") return FlowLink.draw(ctx, [...P[0], ...P[1], ...P[2], ...P[3]], p, { color: S.colors.glow, width: 3, f, fps: FPS, loop: S.flowLoop, sec: S.flowSec, done, scale: 1 }); const Q = cubicPts(P), glow = S.linkStyle === "glow";
+  if (S.flowStyle === "glow") return FlowLink.draw(ctx, [...P[0], ...P[1], ...P[2], ...P[3]], p, { color: S.colors.glow, width: 3, f, fps: FPS, loop: S.flowLoop, sec: S.flowSec, done, scale: 1 }); const Q = cubicPts(P), glow = S.flowStyle === "glow";
   if (part(Q, 0, p)) { ctx.strokeStyle = glow ? E.hexA(S.colors.glow, .8) : S.colors.line; ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.stroke(); }
   if (glow && p < 1) { const N = 12, len = Math.min(.4, p); ctx.save(); ctx.lineCap = "round"; ctx.shadowColor = S.colors.glow; ctx.shadowBlur = 14;
     for (let k = 0; k < N; k++) { const w = Math.sin(Math.PI * (k + .5) / N); if (!part(Q, p - len + k / N * len, p - len + (k + 1) / N * len)) continue; ctx.strokeStyle = E.hexA(S.colors.glow, .3 + .7 * w); ctx.lineWidth = 2 + 3 * w; ctx.stroke(); }
@@ -99,7 +99,7 @@ function scene(f, t) {
   const end = [MX - 8, CY];
   L.src.forEach((o, i) => { const a = [o.x + o.w + 7, o.y + o.h / 2], dx = end[0] - a[0];
     link([a, [a[0] + dx * .5, a[1]], [end[0] - dx * .5, end[1]], end], easeInOut(prog(f, t.s2 + i * 3, t.s2 + i * 3 + 18)), f, t.s2 + i * 3 + 18); });
-  const pm = L.mid, pv = L.vid, frameX = pv.x - 6, portX = frameX - 25, glow = S.linkStyle === "glow";
+  const pm = L.mid, pv = L.vid, frameX = pv.x - 6, portX = frameX - 25, glow = S.flowStyle === "glow";
   const lp = easeInOut(prog(f, t.s3, t.s3 + 10)), m0 = [pm.x + pm.w + 7, CY], m1 = [portX - 13, CY];
   if (glow) link([m0, [lerp(m0[0], m1[0], .33), CY], [lerp(m0[0], m1[0], .66), CY], m1], lp, f, t.s3 + 10);
   else if (lp > 0) { ctx.strokeStyle = S.colors.line; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(...m0); ctx.lineTo(lerp(m0[0], m1[0], lp), CY); ctx.stroke(); }
@@ -236,7 +236,7 @@ E.start({
       rows: [[{ type: "images", key: "img.src", label: "참조 이미지 (최대 4장)", max: 4 }], [{ type: "textarea", key: "names", label: "이름 (줄마다 하나, 위에서부터)" }],
         [{ type: "number", key: "srcCount", label: "빈 칸 개수 (이미지 없을 때)", min: 1, max: 4 }, { type: "number", key: "d1", label: "길이 (프레임)", min: 8, max: 90 }]] },
     { title: "② 연결선 → 이미지 1", durKey: "2",
-      rows: [[{ type: "select", key: "linkStyle", label: "연결선", options: [["glow", "파란 빛이 흐르는 선"], ["plain", "회색 선"]] }, { key: "midName", label: "가운데 노드 이름" }],
+      rows: [[{ type: "select", key: "flowStyle", label: "연결선", options: [["glow", "파란 빛이 흐르는 선"], ["plain", "회색 선"]] }, { key: "midName", label: "가운데 노드 이름" }],
         [{ type: "bool", key: "flowLoop", label: "연결 뒤에도 빛이 계속 흐름" }, { type: "number", key: "flowSec", label: "빛 한 바퀴 (초)", min: .5, max: 8 }],
         [{ type: "number", key: "d2", label: "길이 (프레임)", min: 10, max: 90 }]] },
     { title: "③ 동영상 노드", durKey: "3",
@@ -251,7 +251,7 @@ E.start({
         [{ type: "number", key: "startItem", label: "훑기 시작 버튼", min: 1, max: 30 }, { type: "number", key: "clickItem", label: "메뉴 열 버튼", min: 1, max: 30 }],
         [{ type: "textarea", key: "menu", label: "팝업 메뉴 항목" }],
         [{ type: "bool", key: "pick", label: "메뉴 항목 클릭하기" }, { type: "select", key: "pickItem", label: "고를 항목", options: [["1", "첫 번째"], ["2", "두 번째"], ["3", "세 번째"]] }],
-        [{ type: "number", key: "dA", label: "노드 클릭까지", min: 8, max: 90 }, { type: "number", key: "dB", label: "툴바 등장", min: 4, max: 60 }, { type: "number", key: "dC", label: "훑기", min: 10, max: 300 }],
+        [{ type: "number", key: "dClick", label: "노드 클릭까지", min: 8, max: 90 }, { type: "number", key: "dTool", label: "툴바 등장", min: 4, max: 60 }, { type: "number", key: "dC", label: "훑기", min: 10, max: 300 }],
         [{ type: "number", key: "dD", label: "메뉴 펼침", min: 6, max: 120 }, { type: "number", key: "dE", label: "항목 고르기", min: 10, max: 120 }],
         [{ type: "color", key: "tbColors.bar", label: "툴바" }, { type: "color", key: "tbColors.pill", label: "메뉴 버튼" }],
         [{ type: "color", key: "tbColors.text", label: "글자" }, { type: "color", key: "tbColors.sparkle", label: "파란 별" }]] },
