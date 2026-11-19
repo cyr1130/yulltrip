@@ -14,10 +14,20 @@ const S = {
   linkStyle: "plain", genText: "생성 중",
   colors: { label: "#8a8a8a", line: "#4b4b4b", glow: "#1e8fff", node: "#1b1b1b", node2: "#151515", empty: "#2a2a2a", frame: "#3c3c3c", port: "#9a9a9a", dot: "#232323", shimmer: "#333333" },
   d1: 24, d2: 30, d3: 24, d4: 56, d5: 30,
+  // ⑥ 툴바 + 메뉴 (모션 10과 같은 모양)
+  showTool: true, toolZoom: 1.8,
+  items: "세그먼트 편집 ✦\n~크리에이티브 업스케일 ✦\n|\n동영상 편집 ✦\n~연장 ✦\n프레임 캡처 ⌄\n모션 캡처\n길이 다듬기\n오디오 추출\n추가 도구 ⌄\n에이전트에게 요청 ⌄\n|\n(아이콘)\n(아이콘)",
+  startItem: 5, clickItem: 10, menu: "이 동영상 분석하기\n아이디어 얻기", pick: true, pickItem: "2", pillR: 26,
+  tbColors: { bar: "#1c1c1c", text: "#ececec", icon: "#ececec", sparkle: "#2f9bff", hover: "#ffffff", line: "#3a3a3a", pill: "#2a2a2a", pillText: "#ececec" },
+  dA: 26, dB: 14, dC: 70, dD: 28, dE: 40,
 };
 const srcs = () => { const l = (S.img.src || []).filter(o => o && o.img).slice(0, 4); return l.length ? l.map(o => o.img) : Array(clamp(+S.srcCount || 3, 1, 4)).fill(null); };
 const hasGen = () => !!(U.img(S, "img.res1") || U.img(S, "img.res2"));
-const T = () => { const a = +S.d1, b = +S.d2, c = +S.d3, d = hasGen() ? +S.d4 : 0, e = +S.d5; return { s2: a, s3: a + b, s4: a + b + c, s5: a + b + c + d, total: a + b + c + d + e }; };
+const T = () => { const a = +S.d1, b = +S.d2, c = +S.d3, d = hasGen() ? +S.d4 : 0, e = +S.d5, s5 = a + b + c + d;
+  const o = { s2: a, s3: a + b, s4: a + b + c, s5 };
+  if (!S.showTool) return { ...o, total: s5 + e };
+  const clk0 = s5 + +S.dA - 4, s7 = s5 + +S.dA + +S.dB, click = s7 + +S.dC + 2, s9 = click + +S.dD, click2 = s9 + Math.round(+S.dE * .62);
+  return { ...o, clk0, s7, click, s9, click2, total: s9 + (S.pick ? +S.dE : 0) + e }; };
 
 // ---------- 배치 (참고 화면 좌표 기준) ----------
 const SX = 128, SW = 218, MX = 584, MW = 217, VX = 903, VW = 215, GAP = 48, CY = 626;
@@ -103,9 +113,61 @@ function scene(f, t) {
   return L;
 }
 
+// 드리미나 동영상 툴바 아이콘 (24 그리드)
+const R = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+const tri = (c, x, y, s) => { c.beginPath(); c.moveTo(x - s * .6, y - s); c.lineTo(x + s, y); c.lineTo(x - s * .6, y + s); c.closePath(); c.fill(); };
+const V = {
+  segment: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { c.setLineDash([3, 3]); R(c, -10, -10, 20, 20, 4); c.stroke(); c.setLineDash([]); tri(c, 0, 0, 4.5); }),
+  hd: (x, y, s, col) => I.hd(x, y, s, col),
+  videoEdit: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { c.beginPath(); c.arc(0, 0, 10, Math.PI * .1, Math.PI * 1.75); c.stroke(); tri(c, -1, 0, 4); c.beginPath(); c.moveTo(4, 9); c.lineTo(11, 2); c.stroke(); }),
+  extend: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { c.setLineDash([3, 3]); R(c, -10, -8, 18, 18, 4); c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(9, -12); c.lineTo(9, -4); c.moveTo(5, -8); c.lineTo(13, -8); c.stroke(); }),
+  camera: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { R(c, -11, -6, 22, 16, 3); c.stroke(); c.beginPath(); c.moveTo(-5, -6); c.lineTo(-3, -10); c.lineTo(3, -10); c.lineTo(5, -6); c.stroke(); c.beginPath(); c.arc(0, 2, 4.5, 0, 7); c.stroke(); }),
+  motion: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { c.beginPath(); c.arc(0, -8, 3, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-10, -3); c.lineTo(10, -3); c.moveTo(0, -3); c.lineTo(0, 3); c.lineTo(-6, 11); c.moveTo(0, 3); c.lineTo(6, 11); c.stroke(); }),
+  trim: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { c.beginPath(); c.moveTo(-6, -10); c.lineTo(-10, -10); c.lineTo(-10, 10); c.lineTo(-6, 10); c.moveTo(6, -10); c.lineTo(10, -10); c.lineTo(10, 10); c.lineTo(6, 10); c.moveTo(-2, -6); c.lineTo(-2, 6); c.moveTo(2, -6); c.lineTo(2, 6); c.stroke(); }),
+  audio: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { c.beginPath(); c.arc(0, -1, 10, Math.PI * .55, Math.PI * 2.2); c.stroke(); c.beginPath(); c.moveTo(-4, -3); c.lineTo(-4, 1); c.moveTo(0, -6); c.lineTo(0, 4); c.moveTo(4, -3); c.lineTo(4, 1); c.moveTo(7, 7); c.lineTo(7, 12); c.moveTo(10, 9); c.lineTo(10, 12); c.stroke(); }),
+  tools: I.tools, agent: I.agent, full: I.full, download: I.download,
+  analyze: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { c.beginPath(); c.moveTo(-9, 9); c.lineTo(3, -3); c.moveTo(-9, -3); c.lineTo(-3, 3); c.stroke(); c.beginPath(); c.moveTo(7, -11); c.lineTo(7, -5); c.moveTo(4, -8); c.lineTo(10, -8); c.moveTo(-6, -11); c.lineTo(-6, -8); c.moveTo(-7.5, -9.5); c.lineTo(-4.5, -9.5); c.stroke(); }),
+  chat: (x, y, s, col, lw = 2) => U.ico(x, y, s, col, lw, c => { R(c, -10, -9, 20, 15, 5); c.stroke(); c.beginPath(); c.moveTo(-5, 6); c.lineTo(-7, 11); c.lineTo(0, 6); c.stroke(); }),
+};
+const ICONS = ["segment", "hd", "videoEdit", "extend", "camera", "motion", "trim", "audio", "tools", "agent", "full", "download"];
+const MENU_ICONS = ["analyze", "chat"];
+const BH = 104, FS = 34, PADX = 22, PH = 82, PFS = 33;
+
+function parse() {
+  ctx.font = `500 ${FS}px ${E.SANS}`; const out = []; let x = 14, k = 0;
+  for (const raw of String(S.items).split("\n")) {
+    let line = raw.trim(); if (!line) continue;
+    if (line === "|") { out.push({ div: 1, x: x + 14 }); x += 30; continue; }
+    const dim = line.startsWith("~"); if (dim) line = line.slice(1).trim();
+    const star = /✦/.test(line), chev = /⌄/.test(line), iconOnly = /^\(아이콘\)$/.test(line);
+    const label = iconOnly ? "" : line.replace(/[✦⌄]/g, "").trim();
+    let w = PADX * 2 + 40 + (label ? 14 + ctx.measureText(label).width : 0) + (star ? 12 + 26 : 0) + (chev ? 12 + 22 : 0);
+    if (iconOnly) w = 40 + PADX * 2;
+    out.push({ label, star, chev, dim, icon: ICONS[k % ICONS.length], x, w, idx: k++ }); x += w + 6;
+  }
+  return { items: out, width: x + 8 };
+}
+function parseMenu() {
+  ctx.font = `500 ${PFS}px ${E.SANS}`;
+  return String(S.menu).split("\n").map(s => s.trim()).filter(Boolean).map((label, i) => ({ label, icon: MENU_ICONS[i % MENU_ICONS.length], w: 24 + 36 + 14 + ctx.measureText(label).width + 30 }));
+}
+function drawItem(it, hover, active, press, flip) {
+  const c = S.tbColors, x = it.x, y = 12, h = BH - 24;
+  if (hover > 0 || active > 0) { E.rr(x, y, it.w, h, 18); ctx.fillStyle = E.hexA(c.hover, .07 * hover + .12 * active); ctx.fill(); }
+  ctx.save(); const cx = x + it.w / 2, cy = BH / 2, s = 1 - .06 * press; ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
+  const ic = it.dim ? E.hexA(c.icon, .3) : c.icon, tc = it.dim ? E.hexA(c.text, .3) : c.text;
+  let px = x + PADX; V[it.icon](px + 20, cy, 40, ic, 2.1); px += 40;
+  ctx.font = `${active > .5 ? 600 : 500} ${FS}px ${E.SANS}`; ctx.textBaseline = "middle";
+  if (it.label) { px += 14; ctx.fillStyle = tc; ctx.fillText(it.label, px, cy + 1); px += ctx.measureText(it.label).width; }
+  if (it.star) { px += 12; I.sparkle(px + 13, cy, 26, c.sparkle); px += 26; }
+  if (it.chev) { px += 12; ctx.save(); ctx.translate(px + 11, cy + 1); ctx.rotate(Math.PI * flip); I.chevron(0, 0, 22, ic, 2.2); ctx.restore(); px += 22; }
+  ctx.restore();
+}
+
+
 E.start({
   title: "모션 12 · 이미지 3장 → 이미지 → 동영상 노드 연결", group: "릴스04 템플릿", file: "motion12", state: S, alpha: true,
-  intro: "캔버스에 참조 이미지 노드가 하나씩 뜨고, 연결선이 '이미지 1' 노드로 모여요. 이어서 + 포트와 선택된 '동영상 1' 노드가 나와요. 결과 이미지·영상을 넣으면 '생성 중' 뒤에 결과가 드러나요.",
+  intro: "캔버스에 참조 이미지 노드가 하나씩 뜨고, 연결선이 '이미지 1' 노드로 모여요. 이어서 + 포트와 선택된 '동영상 1' 노드가 나와요. 결과 이미지·영상을 넣으면 '생성 중' 뒤에 결과가 드러나요. 그다음 커서가 '동영상 1'을 누르면 위에 툴바가 뜨고, 훑다가 '에이전트에게 요청'을 눌러 팝업 메뉴에서 '아이디어 얻기'를 골라요 (모션 10과 같은 툴바).",
   sections: [
     { title: "공통", rows: [...U.bgRows, [{ type: "number", key: "scale", label: "크기 배율", min: .4, max: 1.4 }, { type: "bool", key: "showDots", label: "점 격자" }]] },
     { title: "① 참조 이미지 노드", durKey: "1", hint: "이미지를 넣은 만큼 노드가 생겨요 (최대 4장). 비우면 아래 개수만큼 빈 칸. 노드 높이는 이미지 비율을 따라가요.",
@@ -120,20 +182,95 @@ E.start({
     { title: "④ 생성 (선택)", durKey: "4", hint: "결과를 넣으면 '생성 중 %' 반짝임 뒤에 드러나요. 둘 다 비우면 이 단계는 건너뛰고 빈 노드로 끝나요. 노드 높이는 결과 비율을 따라가요.",
       rows: [[{ type: "images", key: "img.res1", label: "이미지 1 결과", max: 1 }, { type: "images", key: "img.res2", label: "동영상 1 결과 (영상 가능)", max: 1, video: true }],
         [{ key: "genText", label: "생성 중 글자" }, { type: "number", key: "d4", label: "길이 (프레임)", min: 12, max: 200 }]] },
+    { title: "⑥ 노드 클릭 → 툴바 → 메뉴", durKey: "6", hint: "모션 10과 같은 툴바예요. 버튼은 줄마다 하나: 앞에 ~ = 흐린 버튼, ✦ = 파란 별, ⌄ = 화살표, '|' = 구분선, '(아이콘)' = 글자 없는 버튼. 번호는 구분선 빼고 위에서부터.",
+      rows: [[{ type: "bool", key: "showTool", label: "동영상 노드 클릭 → 툴바 띄우기" }, { type: "number", key: "toolZoom", label: "확대 배율 (1 = 안 함)", min: 1, max: 3 }],
+        [{ type: "textarea", key: "items", label: "툴바 버튼 목록" }],
+        [{ type: "number", key: "startItem", label: "훑기 시작 버튼", min: 1, max: 30 }, { type: "number", key: "clickItem", label: "메뉴 열 버튼", min: 1, max: 30 }],
+        [{ type: "textarea", key: "menu", label: "팝업 메뉴 항목" }],
+        [{ type: "bool", key: "pick", label: "메뉴 항목 클릭하기" }, { type: "select", key: "pickItem", label: "고를 항목", options: [["1", "첫 번째"], ["2", "두 번째"], ["3", "세 번째"]] }],
+        [{ type: "number", key: "dA", label: "노드 클릭까지", min: 8, max: 90 }, { type: "number", key: "dB", label: "툴바 등장", min: 4, max: 60 }, { type: "number", key: "dC", label: "훑기", min: 10, max: 300 }],
+        [{ type: "number", key: "dD", label: "메뉴 펼침", min: 6, max: 120 }, { type: "number", key: "dE", label: "항목 고르기", min: 10, max: 120 }],
+        [{ type: "color", key: "tbColors.bar", label: "툴바" }, { type: "color", key: "tbColors.pill", label: "메뉴 버튼" }],
+        [{ type: "color", key: "tbColors.text", label: "글자" }, { type: "color", key: "tbColors.sparkle", label: "파란 별" }]] },
     { title: "⑤ 끝 유지", durKey: "5",
       rows: [[{ type: "number", key: "d5", label: "길이 (프레임)", min: 0, max: 200 }],
         [{ type: "sub", label: "색상" }], [{ type: "color", key: "colors.line", label: "연결선" }, { type: "color", key: "colors.glow", label: "빛 선" }],
         [{ type: "color", key: "colors.node", label: "빈 노드" }, { type: "color", key: "colors.label", label: "이름 글자" }], [{ type: "color", key: "colors.frame", label: "선택 테두리" }, { type: "color", key: "colors.dot", label: "점 격자" }]] },
   ],
   images: { "img.src": [], "img.res1": [], "img.res2": [] },
-  durations: { 1: S => +S.d1, 2: S => +S.d2, 3: S => +S.d3, 4: S => hasGen() ? +S.d4 : 0, 5: S => +S.d5 },
+  durations: { 1: S => +S.d1, 2: S => +S.d2, 3: S => +S.d3, 4: S => hasGen() ? +S.d4 : 0, 6: S => { if (!S.showTool) return 0; const t = T(); return t.total - t.s5 - +S.d5; }, 5: S => +S.d5 },
   length: () => T().total,
   render(f) {
     ctx = E.ctx; const t = T(); U.bg(S);
     if (S.showDots && !U.green(S)) { ctx.fillStyle = S.colors.dot; for (let y = 20; y < H; y += 40) for (let x = 20; x < W; x += 40) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); } }
-    const B = bounds(layout()), bw = B.x1 - B.x0, bh = B.y1 - B.y0, k = (+S.scale || 1) * Math.min(W * .92 / bw, H * .82 / bh);
-    const p = easeOut(prog(f, 0, 16)), K = k * lerp(.97, 1, p);
-    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(K, K); ctx.translate(-(B.x0 + bw / 2), -(B.y0 + bh / 2)); scene(f, t); ctx.restore();
+    const LY = layout(), B = bounds(LY), bw = B.x1 - B.x0, bh = B.y1 - B.y0, k = (+S.scale || 1) * Math.min(W * .92 / bw, H * .82 / bh);
+    const p = easeOut(prog(f, 0, 16)), K = k * lerp(.97, 1, p), ocx = B.x0 + bw / 2, ocy = B.y0 + bh / 2;
+    const toS = (x, y) => [W / 2 + (x - ocx) * K, H / 2 + (y - ocy) * K];
+    if (!S.showTool) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(K, K); ctx.translate(-ocx, -ocy); scene(f, t); ctx.restore(); return; }
+    // ---- 툴바 배치 (화면 좌표) : 동영상 노드 바로 위, 화면 너비에 맞춤
+    const c = S.tbColors, { items, width } = parse(), btns = items.filter(o => !o.div), nb = btns.length;
+    const ia = clamp(Math.round(+S.startItem) - 1, 0, nb - 1), ib = clamp(Math.round(+S.clickItem) - 1, 0, nb - 1), cen = i => btns[i].x + btns[i].w / 2, Bt = btns[ib];
+    const kT = Math.min(1, (W - 80) / width), vid = LY.vid, [vx, vy] = toS(vid.x + vid.w / 2, vid.y + vid.h * .45), vTop = toS(0, vid.y - 40)[1];
+    const tbX = (W - width * kT) / 2, tbY = vTop - 30 - BH * kT, TB = (x, y) => [tbX + x * kT, tbY + y * kT];
+    const menu = parseMenu(); menu.forEach((m, i) => { m.x = Bt.x - 8; m.y = BH + 16 + i * (PH + 12); });
+    const menuH = menu.length * (PH + 12);
+    // ---- 타이밍
+    const clk0 = t.clk0, click = t.click, click2 = t.click2;
+    const pr = (a0, a1) => { const q = prog(f, a0, a1); return q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0; };
+    const press0 = pr(clk0 - 2, clk0 + 6), press = pr(click - 2, click + 6), press2 = S.pick ? pr(click2 - 2, click2 + 6) : 0;
+    const open = easeOut(prog(f, click, click + 12)), pi = clamp(Math.round(+S.pickItem) - 1, 0, Math.max(0, menu.length - 1)), P = menu[pi];
+    const mv = S.pick && P ? easeInOut(prog(f, t.s9, t.s9 + +S.dE * .55)) : 0, chosen = S.pick ? easeOut(prog(f, click2, click2 + 6)) : 0;
+    // ---- 커서 (툴바 좌표로 훑은 뒤 화면 좌표로)
+    const steps = Math.max(1, Math.abs(ib - ia)), q = prog(f - t.s7, 0, +S.dC) * steps, seg = Math.min(steps - 1, Math.floor(q)), dir = ib >= ia ? 1 : -1;
+    const i0 = ia + dir * seg, i1 = ia + dir * Math.min(steps, seg + 1), barX = ia === ib ? cen(ia) : lerp(cen(i0), cen(i1), easeInOut(q - seg));
+    const [bx, by] = TB(barX, BH / 2), [px, py] = P ? TB(P.x + 60 + P.w * .25, P.y + PH / 2) : [bx, by];
+    const e0 = easeInOut(prog(f, t.s5 + 2, clk0)), m0 = easeInOut(prog(f, clk0 + 10, t.s7));
+    let curX = lerp(W * .88, vx, e0), curY = lerp(H + 120, vy, e0); curX = lerp(curX, bx, m0); curY = lerp(curY, by, m0); curX = lerp(curX, px, mv); curY = lerp(curY, py, mv);
+    // ---- 카메라: 노드 클릭 때부터 커서 쪽으로 확대, 툴바 양 끝은 화면 밖으로 안 빠지게
+    const Z = Math.max(1, +S.toolZoom || 1), zf = easeInOut(prog(f, t.s5 + 4, clk0 + 6)), z = 1 + (Z - 1) * zf;
+    const halfW = W / (2 * z), tbL = tbX - 20, tbR = tbX + width * kT + 20;
+    let Fx = curX; Fx = tbR - tbL > 2 * halfW ? clamp(Fx, tbL + halfW, tbR - halfW) : (tbL + tbR) / 2;
+    const tbMid = tbY + (BH * kT + menuH * kT * open) / 2, Fy = lerp(curY, tbMid, clamp(m0 + open));
+    const cx = lerp(W / 2, Fx, zf), cy = lerp(H / 2, Fy, zf);
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(K, K); ctx.translate(-ocx, -ocy); scene(f, t); ctx.restore();
+    U.ripple(vx, vy, prog(f, clk0, clk0 + 16), "#ffffff", 60);
+    // ---- 툴바 (노드 클릭 뒤 위로 톡)
+    const tp = back(prog(f, clk0 + 2, clk0 + 14)), ta = clamp(prog(f, clk0 + 2, clk0 + 8));
+    if (ta > 0) {
+      ctx.save(); ctx.globalAlpha = ta; ctx.translate(tbX, tbY); ctx.scale(kT, kT);
+      ctx.translate(width / 2, BH); ctx.scale(lerp(.92, 1, tp), lerp(.92, 1, tp)); ctx.translate(-width / 2, -BH + lerp(30, 0, clamp(tp)));
+      U.shadow(S, () => { E.rr(0, 0, width, BH, 30); ctx.fillStyle = c.bar; ctx.fill(); }, 60, 20, "rgba(0,0,0,.5)");
+      E.rr(0, 0, width, BH, 30); ctx.fillStyle = c.bar; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.lineWidth = 2; ctx.stroke();
+      const hovering = f >= t.s7 - 4 && mv < .3;
+      items.forEach(it => {
+        if (it.div) { ctx.fillStyle = c.line; ctx.fillRect(it.x, BH / 2 - 26, 2, 52); return; }
+        const d = Math.abs(barX - (it.x + it.w / 2)), hv = hovering ? clamp(1.4 - d / (it.w / 2)) : 0, isB = it.idx === ib;
+        drawItem(it, isB ? Math.max(hv, open) : hv * (1 - open), isB ? open : 0, isB ? press : 0, isB ? open : 0);
+      });
+      U.ripple(cen(ib), BH / 2, prog(f, click, click + 16), "#ffffff", 90);
+      ctx.restore();
+    }
+    // ---- 팝업 메뉴 (아래로 차례로 떨어짐)
+    ctx.save(); ctx.translate(tbX, tbY); ctx.scale(kT, kT);
+    menu.forEach((m, i) => {
+      const e = easeOut(prog(f, click + 2 + i * 4, click + 14 + i * 4)); if (e <= 0) return;
+      const PR = clamp(+S.pillR, 0, PH / 2), isP = i === pi, hv = isP ? clamp(mv * 1.4 - .3) : 0, prs = isP ? press2 : 0;
+      ctx.save(); ctx.globalAlpha *= e; const mx = m.x + m.w / 2, my = m.y + PH / 2, sc = (1 - .05 * prs) * lerp(.92, 1, e);
+      ctx.translate(mx, my + lerp(-24, 0, e)); ctx.scale(sc, sc); ctx.translate(-mx, -my);
+      U.shadow(S, () => { E.rr(m.x, m.y, m.w, PH, PR); ctx.fillStyle = c.pill; ctx.fill(); }, 30, 10, "rgba(0,0,0,.45)");
+      E.rr(m.x, m.y, m.w, PH, PR); ctx.fillStyle = c.pill; ctx.fill();
+      if (hv > 0 || (isP && chosen > 0)) { E.rr(m.x, m.y, m.w, PH, PR); ctx.fillStyle = E.hexA(c.hover, .07 * hv + .08 * chosen); ctx.fill(); }
+      V[m.icon](m.x + 24 + 18, my, 36, c.pillText, 2.1);
+      ctx.font = `${isP && chosen > .5 ? 600 : 500} ${PFS}px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.fillStyle = c.pillText; ctx.fillText(m.label, m.x + 24 + 36 + 14, my + 1);
+      ctx.restore();
+    });
+    ctx.restore();
+    if (P && S.pick) U.ripple(px, py, prog(f, click2, click2 + 16), "#ffffff", 46);
+    // ---- 커서
+    const inA = easeOut(prog(f, t.s5 + 2, t.s5 + 10)), end = S.pick ? click2 : click, out = easeIn(prog(f, end + 10, end + 24));
+    U.arrow(curX + 4, curY + 6 + out * 120, 1.5 / z * 1.25, inA * (1 - out), Math.max(press0, press, press2), U.green(S));
+    ctx.restore();
   },
 });
 </script>
