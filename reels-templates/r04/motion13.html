@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 13</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04, I = U04.icons; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const S = {
+  keyMode: "solid", bg: "#0d0d0d", keyBg: "#00ff00", scale: 1,
+  img: { ref: [] }, refCount: 3, showPlus: true,
+  hint: "이미지를 설명하거나 @ 기호를 사용하여 요소를 멘션하세요",
+  text: "9:16 세로 구도, 아무것도 없는 하얀 방 한가운데 회색 니트 상의와 검은 와이드 팬츠를 입은 여자가 서 있고, 옆에 파란 고양이 귀 비니를 쓴 뾰로통한 표정의 인형이 떠 있다. 부드러운 자연광, 35mm 렌즈, 얕은 심도, 시네마틱 컬러 그레이딩, 피부 질감 디테일, 하이퍼리얼리즘, 8K, 정면 구도, 인물 비율 유지, 배경 노이즈 없음",
+  model: "Seedream 5.0 Lite", ratio: "9:16", quality: "2K", count: "1개 이미지", credit: "6/image",
+  xColor: "#ff2d2d", xSize: 1.35, xWidth: 140, shake: true, flash: true, dimBox: true, caption: "",
+  colors: { box: "#1f1f1f", box2: "#262626", text: "#f2f2f2", hint: "#6f6f6f", row: "#f2f2f2", caret: "#2f9bff", slot: "#2a2a2a", send: "#ffffff", sendIcon: "#111111", capText: "#ffffff" },
+  d1: 16, d2: 120, d3: 26, d4: 36,
+};
+const T = () => { const a = +S.d1, b = +S.d2, c = +S.d3, d = +S.d4; return { s2: a, s3: a + b, s4: a + b + c, total: a + b + c + d }; };
+const PW = 1360, BASE_H = 412, TX = 34, TOP = 190, FS = 30, LH = 46, MAXL = 9;
+
+// 한글 조합 단계 (ㄱ → 가 → 각)
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+function stages(text) {
+  const out = []; let done = "";
+  for (const c of Array.from(text)) {
+    const code = c.charCodeAt(0) - 0xAC00;
+    if (code >= 0 && code < 11172) { const jong = code % 28, jung = ((code - jong) / 28) % 21, cho = Math.floor(code / 28 / 21);
+      out.push({ s: done, comp: CHO[cho] }); out.push({ s: done, comp: String.fromCharCode(0xAC00 + (cho * 21 + jung) * 28) }); if (jong) out.push({ s: done, comp: c }); }
+    else out.push({ s: done, comp: "", ch: c });
+    done += c;
+  }
+  out.push({ s: done, comp: "" }); return out;
+}
+let _st = null, _stKey = "";
+function typedAt(p) {
+  if (_stKey !== S.text) { _st = stages(S.text); _stKey = S.text; }
+  const st = _st, n = st.length - 1; if (p <= 0) return { s: "", comp: "" };
+  const w = st.map((o, i) => (o.ch === " " ? 2 : 1) * (0.7 + 0.6 * (((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1)));
+  const tot = w.slice(0, n).reduce((a, b) => a + b, 0); let acc = 0; const target = clamp(p) * tot;
+  for (let i = 0; i < n; i++) { acc += w[i]; if (acc > target) return st[i]; }
+  return st[n];
+}
+
+const refs = () => { const l = ((S.img && S.img.ref) || []).map(o => o && o.img).filter(Boolean).slice(0, 4); return l.length ? l : Array(clamp(Math.round(+S.refCount || 0), 0, 4)).fill(null); };
+const PH_COL = ["#efe5e7", "#f5f5f5", "#eef1f6", "#f1ece4"];
+
+// 프레임 f 의 타이핑 상태 (줄 정보 포함) — 매 프레임 독립 계산이라 되감기·내보내기에도 같음
+let _wl = null, _wlKey = "";
+function linesOf() { const key = S.text + "|" + E.SANS; if (_wlKey !== key) { _wl = U.wrap(S.text, `500 ${FS}px ${E.SANS}`, PW - TX * 2 - 10); _wlKey = key; } return _wl; }
+function stateAt(f, t) { const tp = prog(f, t.s2 + 4, t.s3 - 4), st = typedAt(tp), lines = linesOf();
+  const disp = Array.from(st.s).concat(st.comp ? [st.comp] : []), nT = disp.length; let cl = 0; lines.forEach((ln, i) => { if (ln.start <= nT) cl = i; });
+  return { tp, st, lines, disp, nT, cl }; }
+const growAt = (f, t) => { const o = stateAt(f, t); return (o.tp > 0 ? Math.min(MAXL, o.cl + 1) - 1 : 0) * LH; };
+function boxH(f, t) { let g = 0; for (let k = 0; k < 6; k++) g += growAt(f - k, t) * (6 - k); return BASE_H + g / 21; }
+
+// 입력창: 글이 늘어나면 아래로 커짐 (MAXL 줄 넘으면 위로 밀림)
+function box(f, t) {
+  const c = S.colors, { tp, st, lines, disp, nT, cl } = stateAt(f, t), compIdx = st.comp ? nT - 1 : -1, PH = boxH(f, t);
+  // 바탕
+  const bg = ctx.createLinearGradient(0, 0, 0, PH); bg.addColorStop(0, c.box2); bg.addColorStop(1, c.box);
+  U.shadow(S, () => { E.rr(0, 0, PW, PH, 44); ctx.fillStyle = c.box; ctx.fill(); }, 70, 24, "rgba(0,0,0,.55)");
+  E.rr(0, 0, PW, PH, 44); ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 2; ctx.stroke();
+  // 참조 썸네일 + 플러스 칸
+  const R = refs(); let x = 32;
+  R.forEach((im, i) => { const a = back(prog(f, 4 + i * 3, 14 + i * 3)); if (a > 0) { ctx.save(); ctx.globalAlpha *= clamp(a * 1.5); const cx = x + 48, cy = 80, s = lerp(.6, 1, a); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
+      if (im) U.photo(im, x, 32, 96, 96, 14); else { E.rr(x, 32, 96, 96, 14); ctx.fillStyle = PH_COL[i % 4]; ctx.fill(); I.image(cx, cy, 34, "#b9b9b9", 2); }
+      ctx.restore(); } x += 112; });
+  if (S.showPlus) { const a = back(prog(f, 4 + R.length * 3, 14 + R.length * 3)); if (a > 0) { ctx.save(); ctx.globalAlpha *= clamp(a * 1.5); E.rr(x, 32, 96, 96, 14); ctx.fillStyle = c.slot; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.lineWidth = 2; ctx.stroke(); I.plus(x + 48, 80, 40, "#cfcfcf", 2.2); ctx.restore(); } }
+  // 오른쪽 위: 카메라 · 확대
+  I.camera(PW - 112, 46, 40, "#bdbdbd"); I.expand(PW - 46, 46, 30, "#bdbdbd", 2);
+  // 안내 글자 (타이핑 시작하면 사라짐) — '@' 는 칩으로
+  const ha = 1 - clamp(tp * 40);
+  if (ha > 0) { ctx.save(); ctx.globalAlpha *= ha; ctx.font = `500 ${FS}px ${E.SANS}`; ctx.textBaseline = "middle"; let hx = TX;
+    String(S.hint).split(/(@)/).forEach(part => { if (!part) return; if (part === "@") { E.rr(hx + 2, TOP - 25, 50, 50, 12); ctx.fillStyle = "#2b2b2b"; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = "#cfcfcf"; ctx.textAlign = "center"; ctx.fillText("@", hx + 27, TOP + 1); ctx.textAlign = "left"; hx += 56; } else { ctx.fillStyle = c.hint; ctx.fillText(part, hx, TOP + 1); hx += ctx.measureText(part).width; } });
+    ctx.restore(); }
+  // 입력 글자
+  const sy = Math.max(0, cl - MAXL + 1) * LH, seg = (a, b) => disp.slice(a, b).join("").replace(/\n/g, "");
+  ctx.save(); ctx.beginPath(); ctx.rect(TX - 10, TOP - LH * .6, PW - TX * 2 + 20, MAXL * LH + 4); ctx.clip();
+  ctx.font = `500 ${FS}px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.fillStyle = c.text;
+  if (tp > 0) lines.forEach((ln, i) => {
+    const L = Array.from(ln.text).length, a = ln.start; if (a > nT) return; const y = TOP + i * LH - sy;
+    ctx.fillText(seg(a, Math.min(nT, a + L)), TX, y);
+    if (compIdx >= a && compIdx < a + L) { const x1 = ctx.measureText(seg(a, compIdx)).width, x2 = ctx.measureText(seg(a, compIdx + 1)).width; ctx.fillRect(TX + x1, y + FS * .62, x2 - x1, 2.5); }
+  });
+  const typing = tp > 0 && tp < 1, blink = Math.floor(f / 8) % 2 === 0;
+  if (f >= t.s2 && f < t.s3 + 2 && (typing || blink)) { const ln = lines[cl], cx = tp > 0 ? ctx.measureText(seg(ln.start, nT)).width : 0, y = TOP + cl * LH - sy; ctx.fillStyle = c.caret; ctx.fillRect(TX + cx + 3, y - FS * .62, 3.5, FS * 1.24); }
+  ctx.restore();
+  // 아래 줄
+  const BY = PH - 64; ctx.font = `500 27px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.fillStyle = c.row;
+  let rx = 50; ctx.fillText(S.model, rx, BY + 1); rx += ctx.measureText(S.model).width + 20; I.chevron(rx, BY + 1, 22, c.row, 2.2); rx += 50;
+  [S.ratio, S.quality, S.count].forEach((s, i) => { if (i) { ctx.fillStyle = "#6a6a6a"; ctx.beginPath(); ctx.arc(rx + 12, BY + 1, 3.5, 0, 7); ctx.fill(); rx += 24; } ctx.fillStyle = c.row; ctx.fillText(s, rx, BY + 1); rx += ctx.measureText(s).width; });
+  rx += 20; I.chevron(rx, BY + 1, 22, c.row, 2.2); rx += 52; I.at(rx + 14, BY, 32, c.row, 2.2);
+  const SX = PW - 70; ctx.beginPath(); ctx.arc(SX, BY, 34, 0, 7); ctx.fillStyle = c.send; ctx.fill(); I.arrowUp(SX, BY, 34, c.sendIcon, 2.8);
+  ctx.font = `500 27px ${E.SANS}`; const cw = ctx.measureText(S.credit).width; ctx.fillStyle = "#bdbdbd"; ctx.fillText(S.credit, SX - 58 - cw, BY + 1); I.sparkle(SX - 58 - cw - 24, BY, 24, "#bdbdbd");
+  return PH;
+}
+
+// X 두둥: 획 1 → 획 2, 획마다 크게 박히면서 흔들림
+function bigX(f, t, cx, cy) {
+  const b1 = t.s3, b2 = t.s3 + Math.max(5, Math.round(+S.d3 * .32)), R = 330 * (+S.xSize || 1), LW = +S.xWidth || 120;
+  const strokes = [[[-1, -1], [1, 1], b1], [[1, -1], [-1, 1], b2]];
+  strokes.forEach(([a, z, b]) => {
+    const p = prog(f, b - 3, b + 1); if (p <= 0) return;
+    const land = prog(f, b + 1, b + 10), sc = p < 1 ? lerp(1.9, 1, easeIn(p)) : 1 + .08 * Math.sin(Math.PI * clamp(land * 1.4)) * (1 - land);
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(p * 2.2);
+    ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(a[0] * R, a[1] * R); ctx.lineTo(z[0] * R, z[1] * R);
+    if (!U.green(S)) { ctx.shadowColor = E.hexA(S.xColor, .65); ctx.shadowBlur = 50; }
+    ctx.strokeStyle = S.xColor; ctx.lineWidth = LW; ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.moveTo(a[0] * R * .92, a[1] * R * .92 - LW * .16); ctx.lineTo(z[0] * R * .92, z[1] * R * .92 - LW * .16); ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = LW * .22; ctx.stroke();
+    ctx.restore();
+    // 박힐 때 퍼지는 원
+    U.ripple(cx, cy, prog(f, b, b + 14), S.xColor, R * 1.25);
+  });
+  return [b1, b2];
+}
+
+E.start({
+  title: "모션 13 · 프롬프트 입력창 → X 두둥", group: "릴스04 템플릿", file: "motion13", state: S, alpha: true,
+  intro: "참조 이미지가 붙은 입력창이 뜨고, 긴 프롬프트가 한 글자씩 쳐지며 창이 늘어나요. 다 쓰면 커다란 빨간 X가 두 번에 나눠 '두둥' 하고 박혀요 (이제 이런 프롬프트는 필요 없다는 강조).",
+  sections: [
+    { title: "공통", rows: [...U.bgRows, [{ type: "number", key: "scale", label: "크기 배율", min: .4, max: 1.05 }]] },
+    { title: "① 입력창 등장", durKey: "1", hint: "참조 이미지를 넣으면 왼쪽 위 썸네일로 들어가요 (최대 4장). 비우면 아래 개수만큼 빈 칸.",
+      rows: [[{ type: "images", key: "img.ref", label: "참조 이미지 (최대 4장)", max: 4 }],
+        [{ type: "number", key: "refCount", label: "빈 칸 개수 (이미지 없을 때)", min: 0, max: 4 }, { type: "bool", key: "showPlus", label: "+ 칸" }],
+        [{ type: "number", key: "d1", label: "길이 (프레임)", min: 4, max: 60 }]] },
+    { title: "② 프롬프트 타이핑", durKey: "2", hint: "한글은 자음 → 모음 → 받침 순서로 조합되며 써져요. 길면 창이 아래로 늘어나요 (9줄 넘으면 위로 밀림).",
+      rows: [[{ type: "textarea", key: "text", label: "입력할 프롬프트" }], [{ key: "hint", label: "안내 글자 ('@' 는 칩으로)" }],
+        [{ type: "number", key: "d2", label: "길이 (프레임)", min: 10, max: 400 }, { type: "color", key: "colors.caret", label: "커서 색" }]] },
+    { title: "③ X 두둥", durKey: "3", hint: "획이 하나씩 크게 날아와 박혀요. 아래 문구를 쓰면 X 아래에 같이 떠요.",
+      rows: [[{ type: "color", key: "xColor", label: "X 색" }, { type: "number", key: "xSize", label: "X 크기", min: .4, max: 2 }],
+        [{ type: "number", key: "xWidth", label: "X 두께", min: 30, max: 240 }, { key: "caption", label: "X 아래 문구 (비우면 없음)" }],
+        [{ type: "bool", key: "shake", label: "화면 흔들림" }, { type: "bool", key: "flash", label: "번쩍임" }, { type: "bool", key: "dimBox", label: "입력창 어둡게" }],
+        [{ type: "number", key: "d3", label: "길이 (프레임)", min: 10, max: 90 }]] },
+    { title: "④ 끝 유지 + 아래 줄", durKey: "4",
+      rows: [[{ key: "model", label: "모델" }, { key: "credit", label: "크레딧" }], [{ key: "ratio", label: "비율" }, { key: "quality", label: "화질" }], [{ key: "count", label: "개수" }],
+        [{ type: "number", key: "d4", label: "길이 (프레임)", min: 0, max: 200 }],
+        [{ type: "color", key: "colors.box", label: "입력창" }, { type: "color", key: "colors.text", label: "글자" }]] },
+  ],
+  images: { "img.ref": [] },
+  durations: { 1: S => +S.d1, 2: S => +S.d2, 3: S => +S.d3, 4: S => +S.d4 },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T(); U.bg(S);
+    const k = +S.scale || 1, p = easeOut(prog(f, 0, 14)), sc = k * lerp(.95, 1, p);
+    const [b1, b2] = [t.s3, t.s3 + Math.max(5, Math.round(+S.d3 * .32))];
+    // 흔들림 (획마다)
+    let ox = 0, oy = 0;
+    if (S.shake) [b1, b2].forEach((b, i) => { const q = prog(f, b, b + 10); if (q > 0 && q < 1) { const a = (1 - q) * (i ? 26 : 18); ox += Math.sin(q * 38 + i) * a; oy += Math.cos(q * 31 + i * 2) * a * .7; } });
+    // 입력창 (타이핑 따라 늘어나니까 위치는 가운데 기준)
+    ctx.save(); ctx.translate(W / 2 + ox, H / 2 + oy + lerp(80, 0, p)); ctx.scale(sc, sc);
+    ctx.globalAlpha = clamp(p * 1.4);
+    ctx.translate(-PW / 2, -boxH(f, t) / 2);
+    const PH = box(f, t);
+    const dm = S.dimBox ? easeOut(prog(f, b1, b1 + 8)) : 0;
+    if (dm > 0) { E.rr(0, 0, PW, PH, 44); ctx.fillStyle = `rgba(0,0,0,${.45 * dm})`; ctx.fill(); }
+    ctx.restore();
+    // X (화면 가운데)
+    ctx.save(); ctx.translate(ox * 1.3, oy * 1.3);
+    bigX(f, t, W / 2, H / 2);
+    if (S.caption) { const a = back(prog(f, b2 + 4, b2 + 14)); if (a > 0) { ctx.save(); ctx.globalAlpha *= clamp(a * 1.5); const y = H / 2 + 330 * (+S.xSize || 1) + 150, s = lerp(.7, 1, a); ctx.translate(W / 2, y); ctx.scale(s, s);
+      ctx.font = `800 84px ${E.SANS}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; if (!U.green(S)) { ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 24; } ctx.fillStyle = S.colors.capText; ctx.fillText(S.caption, 0, 0); ctx.restore(); ctx.textAlign = "left"; } }
+    ctx.restore();
+    // 번쩍임
+    if (S.flash && !U.green(S)) [b1, b2].forEach((b, i) => { const q = prog(f, b, b + 6); if (q > 0 && q < 1) { ctx.fillStyle = `rgba(255,255,255,${(1 - q) * (i ? .22 : .14)})`; ctx.fillRect(0, 0, W, H); } });
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
