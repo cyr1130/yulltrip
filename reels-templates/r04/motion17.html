@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 17</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="assets_m17.js"></script><script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04, I = U04.icons; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const S = {
+  keyMode: "solid", bg: "#000000", keyBg: "#00ff00",
+  img: { refs: [] }, emptyCount: 5, showTrash: true, showCursor: true,
+  title: "Prompt", prompt: "TASK: FULL CHARACTER BODY REPLACEMENT WITH STRICT SOURCE VIDEO PRESERVATION. KEEP THE ORIGINAL MOTION, CAMERA AND LIGHTING EXACTLY THE SAME.",
+  btnText: "Generate", credit: "98",
+  panelW: 1300, tile: 246, promptH: 880, promptSize: 62, bigW: 1120, bigH: 300,
+  colors: { panel: "#232427", tile: "#313236", line: "#36373b", text: "#ffffff", lime: "#dcf61c", limeTop: "#f1ff6a", limeDark: "#94ad00", btnText: "#111111" },
+  a1: 10, a2: 7, a3: 14, b1: 14, b2: 84, b3: 26, c1: 14, c2: 30, c3: 24,
+};
+const refs = () => { const l = (S.img && S.img.refs) || []; return l.length ? l.map(o => o.img) : Array.from({ length: Math.max(0, Math.round(+S.emptyCount)) }, () => null); };
+const T = () => {
+  const n = refs().length, at0 = +S.a1 + 4, aEnd = at0 + (n + (S.showTrash ? 1 : 0)) * +S.a2 + +S.a3;
+  const tyS = aEnd + +S.b1, tyE = tyS + +S.b2, clk = tyE, cS = clk + +S.b3, bigS = cS + +S.c1, bigE = bigS + +S.c2;
+  return { n, at0, aEnd, tyS, tyE, clk, cS, bigS, bigE, total: bigE + +S.c3 };
+};
+const ease2 = p => easeInOut(clamp(p));
+
+// ---------- ① 참조 이미지 패널 ----------
+function slotXY(i) {
+  const tl = +S.tile, g = Math.round(tl * .14), PW = +S.panelW, pad = (PW - (tl * 4 + g * 3)) / 2;
+  return { x: (W - PW) / 2 + pad + (i % 4) * (tl + g), y: pad + Math.floor(i / 4) * (tl + g), tl, g, pad };
+}
+function panelA(f, t) {
+  const n = t.n, slots = n + 1 + (S.showTrash ? 1 : 0), rows = Math.ceil(slots / 4), q = slotXY(0), PW = +S.panelW;
+  const PH = q.pad * 2 + rows * q.tl + (rows - 1) * q.g, PY = (H - PH) / 2, PX = (W - PW) / 2, R = q.tl * .21, c = S.colors;
+  const pin = easeOut(prog(f, 0, +S.a1)), pout = ease2(prog(f, t.aEnd, t.aEnd + +S.b1));
+  if (pout >= 1) return;
+  ctx.save(); ctx.globalAlpha = pin * (1 - pout);
+  const sc = lerp(.9, 1, pin) * (1 - .08 * pout); ctx.translate(W / 2, H / 2 - 80 * pout); ctx.scale(sc, sc); ctx.translate(-W / 2, -H / 2);
+  E.rr(PX, PY, PW, PH, 44); ctx.fillStyle = c.panel; ctx.fill();
+  const tapAt = i => t.at0 + i * +S.a2;
+  let press = 0; for (let i = 0; i <= n; i++) { const p = prog(f, tapAt(i) - 5, tapAt(i)); if (p > 0 && p < 1) press = Math.sin(Math.PI * p); }
+  // + 칸
+  { const { x, y, tl } = slotXY(0), cx = x + tl / 2, cy = PY + y + tl / 2, k = 1 - .07 * press;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k); ctx.translate(-cx, -cy);
+    E.rr(x, PY + y, tl, tl, R); ctx.fillStyle = c.tile; ctx.fill();
+    const g = ctx.createLinearGradient(0, cy - 32, 0, cy + 32); g.addColorStop(0, "#4a4b50"); g.addColorStop(1, "#2a2b2e");
+    ctx.beginPath(); ctx.arc(cx, cy, tl * .16, 0, 7); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 2; ctx.stroke();
+    I.plus(cx, cy, tl * .16, "#ffffff", 3.2); ctx.restore(); }
+  // 이미지가 하나씩 톡
+  const list = refs();
+  list.forEach((im, i) => {
+    const s0 = tapAt(i + 0), p = prog(f, s0, s0 + 9); if (f < s0) return;
+    const { x, y, tl } = slotXY(i + 1), cx = x + tl / 2, cy = PY + y + tl / 2, s = lerp(.25, 1, back(p));
+    ctx.save(); ctx.globalAlpha *= clamp(p * 3); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
+    U.photo(im, x, PY + y, tl, tl, R, ["#5a5c62", "#4a4c52", "#666870", "#55575d", "#45474c"][i % 5], 1.06); ctx.restore();
+  });
+  // 휴지통 칸 (마지막에 톡)
+  if (S.showTrash) { const s0 = tapAt(n) + 2, p = prog(f, s0, s0 + 9);
+    if (f >= s0) { const { x, y, tl } = slotXY(n + 1), cx = x + tl / 2, cy = PY + y + tl / 2, s = lerp(.25, 1, back(p));
+      ctx.save(); ctx.globalAlpha *= clamp(p * 3); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
+      E.rr(x, PY + y, tl, tl, R); ctx.fillStyle = c.tile; ctx.fill(); trash(cx, cy, tl * .3, "#ffffff"); ctx.restore(); } }
+  // 커서: + 칸을 톡톡 누름
+  if (S.showCursor) { const { x, y, tl } = slotXY(0), tx = x + tl * .62, ty = PY + y + tl * .64, mi = easeOut(prog(f, 0, +S.a1 + 4));
+    U.arrow(lerp(W * .78, tx, mi), lerp(H * .78, ty, mi), 2.4, clamp(mi * 2), press); }
+  ctx.restore();
+}
+function trash(x, y, s, col) {
+  U.ico(x, y, s, col, 2, c => { c.beginPath(); c.moveTo(-9, -7); c.lineTo(9, -7); c.moveTo(-3, -7); c.lineTo(-3, -10); c.lineTo(3, -10); c.lineTo(3, -7);
+    c.moveTo(-7, -7); c.lineTo(-6, 10); c.lineTo(6, 10); c.lineTo(7, -7); c.moveTo(-2, -2); c.lineTo(-2, 5); c.moveTo(2, -2); c.lineTo(2, 5); c.stroke(); });
+}
+
+// ---------- 제너레이트 버튼 ----------
+function genBtn(x, y, w, h, press = 0, glow = 0) {
+  const c = S.colors, r = Math.min(h * .42, 90), k = 1 - .06 * press;
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(k, k); ctx.translate(-(x + w / 2), -(y + h / 2));
+  if (glow > 0) { ctx.save(); ctx.shadowColor = E.hexA(c.lime, .9 * glow); ctx.shadowBlur = h * .8 * glow; E.rr(x, y, w, h, r); ctx.fillStyle = c.lime; ctx.fill(); ctx.restore(); }
+  E.rr(x, y + h * .07 * (1 - press), w, h, r); ctx.fillStyle = c.limeDark; ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, c.limeTop); g.addColorStop(1, c.lime);
+  E.rr(x, y + h * .03 * press, w, h, r); ctx.fillStyle = g; ctx.fill();
+  const F = h * .34, cy = y + h / 2 + h * .03 * press; ctx.font = `700 ${F}px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.fillStyle = c.btnText;
+  const tw = ctx.measureText(S.btnText).width; ctx.font = `600 ${F}px ${E.SANS}`; const cw = S.credit ? ctx.measureText(S.credit).width : 0;
+  const ic = F * .95, gap = S.credit ? F * .7 : 0, tot = tw + (S.credit ? gap + ic + F * .12 + cw : 0); let tx = x + (w - tot) / 2;
+  ctx.font = `700 ${F}px ${E.SANS}`; ctx.fillText(S.btnText, tx, cy); tx += tw;
+  if (S.credit) { tx += gap; I.sparkle(tx + ic / 2, cy, ic, c.btnText); tx += ic + F * .12; ctx.font = `600 ${F}px ${E.SANS}`; ctx.fillText(S.credit, tx, cy); }
+  ctx.restore();
+}
+
+// ---------- ② 프롬프트 패널 + 버튼 ----------
+function panelB(f, t) {
+  const pin = ease2(prog(f, t.aEnd, t.aEnd + +S.b1)), pout = ease2(prog(f, t.cS, t.cS + +S.c1)); if (pin <= 0 || pout >= 1) return;
+  const c = S.colors, PW = +S.panelW, PH = +S.promptH, BH = 186, GAP = 56, tot = PH + GAP + BH, PX = (W - PW) / 2, PY = (H - tot) / 2;
+  ctx.save(); ctx.globalAlpha = pin * (1 - pout); const sc = lerp(.92, 1, pin) * (1 - .06 * pout);
+  ctx.translate(W / 2, H / 2 + 80 * (1 - pin) - 60 * pout); ctx.scale(sc, sc); ctx.translate(-W / 2, -H / 2);
+  E.rr(PX, PY, PW, PH, 44); ctx.fillStyle = c.panel; ctx.fill();
+  const HH = 176; ctx.fillStyle = c.text; ctx.font = `600 ${62}px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.fillText(S.title, PX + 64, PY + HH / 2);
+  const tw = 128, th = 70, tx = PX + PW - 64 - tw, ty = PY + HH / 2 - th / 2; E.rr(tx, ty, tw, th, th / 2); ctx.fillStyle = c.lime; ctx.fill();
+  ctx.beginPath(); ctx.arc(tx + tw - th / 2, ty + th / 2, th / 2 - 8, 0, 7); ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.fillStyle = c.line; ctx.fillRect(PX, PY + HH, PW, 3);
+  // 타이핑 (넘치면 위로 밀려 올라감)
+  const FS = +S.promptSize, LH = FS * 1.36, font = `500 ${FS}px ${E.SANS}`, TX = PX + 64, TY = PY + HH + 64 + LH / 2, maxW = PW - 128, areaB = PY + PH - 56;
+  const lines = U.wrap(S.prompt, font, maxW).map(L => L.text.startsWith(" ") ? { text: L.text.slice(1), start: L.start + 1 } : L), tp = prog(f, t.tyS, t.tyE), n = U.typedCount(S.prompt, tp);
+  const vis = Math.max(1, Math.floor((areaB - (TY - LH / 2)) / LH)), li = U.caretLine(lines, n), sy = Math.max(0, li - vis + 1) * LH;
+  ctx.save(); ctx.beginPath(); ctx.rect(PX, PY + HH + 3, PW, areaB - PY - HH); ctx.clip();
+  ctx.font = font; ctx.fillStyle = c.text; ctx.textBaseline = "middle"; const cr = U.drawTyped(lines, n, TX, TY, LH, sy);
+  const typing = tp > 0 && tp < 1, blink = Math.floor(f / 8) % 2 === 0;
+  if (f >= t.tyS - 4 && f < t.clk + 6 && (typing || blink)) { ctx.fillStyle = c.lime; ctx.fillRect((n ? cr.cx : TX) + 4, (n ? cr.cy : TY) - FS * .6, 4, FS * 1.2); }
+  ctx.restore();
+  // 제너레이트 클릭
+  const bx = PX, by = PY + PH + GAP, cp = prog(f, t.clk, t.cS), pr = prog(cp, .55, .8), press = pr > 0 && pr < 1 ? Math.sin(Math.PI * pr) : 0;
+  genBtn(bx, by, PW, BH, press, Math.sin(Math.PI * prog(cp, .6, 1)) * .6);
+  U.ripple(bx + PW * .4, by + BH * .58, prog(cp, .62, 1), "#ffffff", 160);
+  if (S.showCursor && cp > 0) { const m = easeInOut(prog(cp, 0, .5)); U.arrow(lerp(W * .82, bx + PW * .4, m), lerp(H * .86, by + BH * .58, m), 2.4, clamp(cp * 6), press); }
+  ctx.restore();
+}
+
+// ---------- ③ 큰 제너레이트 버튼만 ----------
+function sceneC(f, t) {
+  const pin = prog(f, t.cS + 4, t.cS + 4 + +S.c1); if (pin <= 0) return;
+  const w = +S.bigW, h = +S.bigH, x = (W - w) / 2, y = (H - h) / 2, s = lerp(.5, 1, back(pin));
+  const cp = prog(f, t.bigS, t.bigE), pr = prog(cp, .55, .78), press = pr > 0 && pr < 1 ? Math.sin(Math.PI * pr) : 0, gl = prog(cp, .6, 1);
+  ctx.save(); ctx.globalAlpha = clamp(pin * 3); ctx.translate(W / 2, H / 2); ctx.scale(s, s); ctx.translate(-W / 2, -H / 2);
+  genBtn(x, y, w, h, press, f >= t.bigS + (t.bigE - t.bigS) * .6 ? .35 + .65 * Math.sin(Math.PI * Math.min(1, gl * 1.4)) : .35 * easeOut(pin));
+  ctx.restore();
+  U.ripple(W / 2 - w * .12, H / 2 + h * .14, prog(cp, .6, 1), "#ffffff", 300);
+  if (S.showCursor && cp > 0) { const m = easeInOut(prog(cp, 0, .5)); U.arrow(lerp(W * .8, W / 2 - w * .12, m), lerp(H * .9, H / 2 + h * .14, m), 3.4, clamp(cp * 6), press); }
+}
+
+E.start({
+  title: "모션 17 · 참조 이미지 첨부 → 프롬프트 → 제너레이트", group: "릴스04 템플릿", file: "motion17", state: S, alpha: true,
+  intro: "참조 이미지 칸을 크게 보여주고 이미지가 하나씩 톡톡 첨부돼요. 그다음 크게 키운 프롬프트 창에 글이 타이핑되고, 아래 Generate 버튼을 클릭. 마지막엔 Generate 버튼만 크게 나와서 한 번 더 클릭해요.",
+  sections: [
+    { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키"], ["none", "투명"]] }],
+        [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }],
+        [{ type: "bool", key: "showCursor", label: "커서 보이기" }, { type: "number", key: "panelW", label: "창 너비", min: 800, max: 1440 }]] },
+    { title: "① 참조 이미지 첨부", durKey: "1", hint: "이미지를 넣은 순서대로 + 칸 뒤에 하나씩 붙어요. 비우면 회색 칸이 '빈 칸 개수'만큼.",
+      rows: [[{ type: "images", key: "img.refs", label: "참조 이미지 (최대 10장)", max: 10 }],
+        [{ type: "number", key: "tile", label: "칸 크기", min: 120, max: 320 }, { type: "number", key: "emptyCount", label: "빈 칸 개수 (이미지 없을 때)", min: 1, max: 10 }, { type: "bool", key: "showTrash", label: "휴지통 칸" }],
+        [{ type: "number", key: "a1", label: "창 등장", min: 4, max: 40 }, { type: "number", key: "a2", label: "한 장마다 (프레임)", min: 3, max: 30 }, { type: "number", key: "a3", label: "다 붙고 멈춤", min: 0, max: 60 }]] },
+    { title: "② 프롬프트 타이핑", durKey: "2",
+      rows: [[{ type: "textarea", key: "prompt", label: "프롬프트" }],
+        [{ key: "title", label: "창 제목" }, { type: "number", key: "promptH", label: "창 높이", min: 500, max: 1600 }, { type: "number", key: "promptSize", label: "글자 크기", min: 30, max: 90 }],
+        [{ type: "number", key: "b1", label: "창 바뀜", min: 4, max: 40 }, { type: "number", key: "b2", label: "타이핑 길이", min: 10, max: 300 }]] },
+    { title: "③ Generate 클릭", durKey: "3",
+      rows: [[{ key: "btnText", label: "버튼 글자" }, { key: "credit", label: "크레딧 숫자 (비우면 숨김)" }],
+        [{ type: "number", key: "b3", label: "커서 이동 + 클릭", min: 10, max: 60 }]] },
+    { title: "④ 큰 Generate 버튼 클릭", durKey: "4",
+      rows: [[{ type: "number", key: "bigW", label: "버튼 너비", min: 400, max: 1400 }, { type: "number", key: "bigH", label: "버튼 높이", min: 120, max: 600 }],
+        [{ type: "number", key: "c1", label: "장면 바뀜", min: 4, max: 40 }, { type: "number", key: "c2", label: "커서 이동 + 클릭", min: 10, max: 80 }, { type: "number", key: "c3", label: "끝 유지", min: 0, max: 120 }]] },
+    { title: "색", rows: [[{ type: "color", key: "colors.panel", label: "창 색" }, { type: "color", key: "colors.tile", label: "칸 색" }, { type: "color", key: "colors.text", label: "글자 색" }],
+        [{ type: "color", key: "colors.lime", label: "버튼 색" }, { type: "color", key: "colors.limeTop", label: "버튼 위쪽 밝은 색" }, { type: "color", key: "colors.limeDark", label: "버튼 아래 그림자 색" }]] },
+  ],
+  images: { "img.refs": [1, 2, 3, 4, 5].map(i => ({ file: `m17_r${i}.jpg` })) },
+  durations: { 1: () => T().aEnd, 2: () => +S.b1 + +S.b2, 3: () => +S.b3, 4: () => +S.c1 + +S.c2 + +S.c3 },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T();
+    if (S.keyMode !== "none") { ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H); }
+    panelA(f, t); panelB(f, t); sceneC(f, t);
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
