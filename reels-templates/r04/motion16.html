@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 16</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const S = {
+  keyMode: "solid", bg: "#000000", keyBg: "#00ff00",
+  img: { grid: [] }, cellW: 472, cellH: 654, gap: 47, offsetY: 160, radius: 14,
+  order: "z", fromScale: .3, tilt: 0,
+  colors: { empty: "#d9d9d9" },
+  d1: 12, d2: 6, d3: 48,
+};
+// 순서: 칸 번호(0 좌상, 1 우상, 2 좌하, 3 우하)를 몇 번째로 나올지로
+const ORDERS = { z: [0, 1, 2, 3], n: [0, 2, 1, 3], clock: [0, 1, 3, 2], rand: [2, 0, 3, 1] };
+const T = () => { const pop = +S.d1, st = +S.d2, last = st * 3 + pop; return { pop, st, last, total: last + +S.d3 }; };
+
+E.start({
+  title: "모션 16 · 이미지 4개 뿅뿅뿅뿅", group: "릴스04 템플릿", file: "motion16", state: S, alpha: true,
+  intro: "검정 화면에 2×2로 이미지 네 장이 차례로 뿅뿅뿅뿅 튀어나와요. 이미지는 칸 크기에 맞게 꽉 채워 잘려요.",
+  sections: [
+    { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키"], ["none", "투명"]] }],
+        [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }]] },
+    { title: "① 이미지 4장 뿅뿅뿅뿅", durKey: "1", hint: "왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래 순서로 넣어요. 비운 칸은 회색 카드.",
+      rows: [[{ type: "images", key: "img.grid", label: "이미지 (최대 4장)", max: 4, video: true }],
+        [{ type: "select", key: "order", label: "나오는 순서", options: [["z", "가로로 (좌상→우상→좌하→우하)"], ["n", "세로로 (좌상→좌하→우상→우하)"], ["clock", "시계 방향"], ["rand", "섞어서"]] }],
+        [{ type: "number", key: "d1", label: "뿅 길이 (프레임)", min: 4, max: 40 }, { type: "number", key: "d2", label: "다음 칸까지 간격 (프레임)", min: 0, max: 40 }],
+        [{ type: "number", key: "fromScale", label: "처음 크기 (0~1)", min: 0, max: 1 }, { type: "number", key: "tilt", label: "살짝 기울기 (도)", min: 0, max: 20 }]] },
+    { title: "② 칸 크기 · 위치", rows: [[{ type: "number", key: "cellW", label: "칸 너비", min: 100, max: 700 }, { type: "number", key: "cellH", label: "칸 높이", min: 100, max: 1200 }, { type: "number", key: "gap", label: "칸 사이 간격", min: 0, max: 200 }],
+        [{ type: "number", key: "offsetY", label: "전체 위아래 위치", min: -1000, max: 1000 }, { type: "number", key: "radius", label: "모서리 둥글기", min: 0, max: 80 }, { type: "color", key: "colors.empty", label: "빈 칸 색" }]] },
+    { title: "③ 끝 유지", durKey: "3", rows: [[{ type: "number", key: "d3", label: "끝 유지 (프레임)", min: 0, max: 240 }]] },
+  ],
+  images: { "img.grid": [] },
+  durations: { 1: () => T().last, 3: S => +S.d3 },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T();
+    if (S.keyMode !== "none") { ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H); }
+    const cw = +S.cellW, ch = +S.cellH, g = +S.gap, R = +S.radius || 0;
+    const x0 = (W - (cw * 2 + g)) / 2, y0 = (H - (ch * 2 + g)) / 2 + (+S.offsetY || 0);
+    const list = (S.img && S.img.grid) || [], ord = ORDERS[S.order] || ORDERS.z;
+    for (let cell = 0; cell < 4; cell++) {
+      const k = ord.indexOf(cell), f0 = k * t.st, p = prog(f, f0, f0 + t.pop); if (f < f0) continue;
+      const s = lerp(+S.fromScale, 1, back(p)), a = clamp(p * 3), rot = (1 - easeOut(p)) * (+S.tilt || 0) * (cell % 2 ? 1 : -1) * Math.PI / 180;
+      const x = x0 + (cell % 2) * (cw + g), y = y0 + Math.floor(cell / 2) * (ch + g), it = list[cell], im = it && (it.img || it);
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(x + cw / 2, y + ch / 2); ctx.rotate(rot); ctx.scale(s, s); ctx.translate(-(x + cw / 2), -(y + ch / 2));
+      U.photo(im && (im.naturalWidth || im.videoWidth) ? im : null, x, y, cw, ch, R, S.colors.empty);
+      ctx.restore();
+    }
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
