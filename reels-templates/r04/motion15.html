@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 15</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const S = {
+  keyMode: "solid", bg: "#000000", keyBg: "#00ff00",
+  img: { top: [], bot: [] }, cardW: 1240, gap: 110, offsetY: 0, radius: 28,
+  num1: "30", num2: "60", suffix: "days", numSize: 230, suffixSize: 120,
+  dim: .62, blur: 6, spins: 2,
+  colors: { empty: "#262626", glow: "#1e8fff", numTop: "#eaf6ff", numBot: "#62b8ff" }, glowPower: 1,
+  d1: 12, d2: 8, d3: 8, d4: 30, d5: 4, d6: 48,
+};
+// 한 카드: 뿅(d1) → 멈춤(d2) → 딤(d3) → 숫자 도르륵(d4)
+const T = () => { const one = +S.d1 + +S.d2 + +S.d3 + +S.d4, b = one + +S.d5; return { one, a: 0, b, total: b + one + +S.d6 }; };
+
+function cardSize(key) {
+  const im = U.img(S, key), r = im && im.naturalWidth ? im.naturalWidth / im.naturalHeight : (key === "img.top" ? 832 / 340 : 860 / 250);
+  const w = +S.cardW || 1240; return { im, w, h: w / r };
+}
+// 이미지가 없을 때: 회색 자리 표시
+function emptyCard(x, y, w, h, R, label) {
+  E.rr(x, y, w, h, R); ctx.fillStyle = S.colors.empty; ctx.fill();
+  ctx.save(); ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.font = `600 ${Math.min(56, h * .2)}px ${E.SANS}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(label, x + w / 2, y + h / 2); ctx.restore();
+}
+// 글자를 파랗게 빛나게: 바깥 빛 두 번 + 위→아래 그라데이션
+function glowText(txt, x, y, F, boost = 0) {
+  const g = clamp(+S.glowPower, 0, 3) * (1 + boost);
+  ctx.save(); ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  ctx.shadowColor = S.colors.glow; ctx.fillStyle = S.colors.glow;
+  ctx.globalAlpha *= .9; ctx.shadowBlur = F * .55 * g; ctx.fillText(txt, x, y);
+  ctx.shadowBlur = F * .18 * g; ctx.fillText(txt, x, y); ctx.globalAlpha /= .9;
+  const gr = ctx.createLinearGradient(0, y - F * .45, 0, y + F * .45); gr.addColorStop(0, S.colors.numTop); gr.addColorStop(1, S.colors.numBot);
+  ctx.shadowBlur = F * .08 * g; ctx.fillStyle = gr; ctx.fillText(txt, x, y); ctx.restore();
+}
+// 숫자 자리마다 따로 도르륵 굴러서 멈춤 (왼쪽부터 먼저 멈추고, 오른쪽 자리는 더 많이 돎)
+function odometer(str, cx, cy, F, p, suffix, sF) {
+  ctx.save(); ctx.font = `900 ${F}px ${E.SANS}`;
+  const cw = ctx.measureText("0").width * 1.02, chars = [...String(str)], digs = chars.filter(c => /\d/.test(c)).length;
+  const widths = chars.map(c => /\d/.test(c) ? cw : ctx.measureText(c).width);
+  ctx.font = `800 ${sF}px ${E.SANS}`; const sw = suffix ? ctx.measureText(suffix).width : 0, sg = suffix ? F * .06 : 0;
+  const total = widths.reduce((a, b) => a + b, 0) + sg + sw; let x = cx - total / 2;
+  const rowH = F * 1.05;
+  let di = 0;
+  chars.forEach((c, i) => {
+    const wv = widths[i];
+    if (!/\d/.test(c)) { ctx.font = `900 ${F}px ${E.SANS}`; glowText(c, x, cy, F); x += wv; return; }
+    const target = +c, order = di++, spins = Math.max(0, Math.round(+S.spins)) + (digs - 1 - order);
+    const st = order * .12, pp = clamp((p - st) / (1 - st * (digs > 1 ? 1 : 0) || 1));
+    const e = 1 - Math.pow(1 - pp, 3), pos = e * (target + 10 * spins), base = Math.floor(pos), fr = pos - base;
+    ctx.save(); ctx.font = `900 ${F}px ${E.SANS}`;
+    const speed = pp < 1 ? (1 - pp) : 0;
+    for (let k = -1; k <= 1; k++) {
+      const n = ((base + k) % 10 + 10) % 10, off = (k - fr) * rowH, d = Math.abs(off) / rowH;
+      ctx.save(); ctx.globalAlpha *= clamp(1 - d * 1.5);
+      if (speed > .05) { ctx.translate(x + wv / 2, cy - off); ctx.scale(1, 1 + speed * .35); ctx.translate(-(x + wv / 2), -(cy - off)); }
+      glowText(String(n), x + (wv - ctx.measureText(String(n)).width) / 2, cy - off, F, pp >= 1 ? 0 : .2);
+      ctx.restore();
+    }
+    ctx.restore(); x += wv;
+  });
+  if (suffix) { ctx.font = `800 ${sF}px ${E.SANS}`; const sa = easeOut(clamp(p * 1.6)); ctx.globalAlpha *= sa; glowText(suffix, x + sg + (1 - sa) * sF * .5, cy + F * .1, sF); }
+  ctx.restore();
+}
+
+// 카드 하나 그리기: f0 = 이 카드 시작 프레임
+function drawCard(f, f0, x, y, w, h, im, num, label) {
+  const d1 = +S.d1, d2 = +S.d2, d3 = +S.d3, d4 = +S.d4, R = +S.radius || 0;
+  if (f < f0) return; const p = prog(f, f0, f0 + d1);
+  const s = lerp(.35, 1, back(p)), a = clamp(p * 2.5);
+  const dp = easeInOut(prog(f, f0 + d1 + d2, f0 + d1 + d2 + d3));
+  const np = prog(f, f0 + d1 + d2 + d3 * .5, f0 + d1 + d2 + d3 + d4);
+  const landF = f0 + d1 + d2 + d3 + d4, lk = prog(f, landF, landF + 10), pop = f >= landF ? Math.sin(Math.PI * lk) * .07 : 0;
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-(x + w / 2), -(y + h / 2)); ctx.globalAlpha = a;
+  if (im) {
+    const bl = +S.blur * dp; if (bl > .1) ctx.filter = `blur(${bl}px)`;
+    U.photo(im, x, y, w, h, R, S.colors.empty); ctx.filter = "none";
+  } else emptyCard(x, y, w, h, R, label);
+  if (dp > 0) { ctx.save(); E.rr(x, y, w, h, R); ctx.fillStyle = `rgba(0,0,0,${clamp(+S.dim) * dp})`; ctx.fill(); ctx.restore(); }
+  if (np > 0) {
+    // 숫자 뒤로 은은한 파란 빛
+    ctx.save(); ctx.globalAlpha *= easeOut(clamp(np * 2)) * (.35 + pop * 4);
+    const rg = ctx.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, Math.max(w, h) * .45);
+    rg.addColorStop(0, E.hexA(S.colors.glow, .45)); rg.addColorStop(1, E.hexA(S.colors.glow, 0));
+    E.rr(x, y, w, h, R); ctx.clip(); ctx.fillStyle = rg; ctx.fillRect(x, y, w, h); ctx.restore();
+    const F = +S.numSize * (1 + pop), sF = +S.suffixSize * (1 + pop);
+    ctx.save(); ctx.globalAlpha *= easeOut(clamp(np * 4));
+    ctx.translate(0, (1 - easeOut(clamp(np * 3))) * F * .25);
+    odometer(num, x + w / 2, y + h / 2, F, np, S.suffix, sF); ctx.restore();
+  }
+  ctx.restore();
+}
+
+E.start({
+  title: "모션 15 · 목록 카드 뿅 + 딤 + 숫자 도르륵", group: "릴스04 템플릿", file: "motion15", state: S, alpha: true,
+  intro: "위 카드가 뿅 튀어나오고 어둡게 딤 처리된 뒤 '30days' 숫자가 도르륵 굴러 멈춰요. 이어서 아래 카드도 같은 순서로 '60days'. 숫자는 푸른빛으로 빛나요.",
+  sections: [
+    { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키"], ["none", "투명"]] }],
+        [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }],
+        [{ type: "number", key: "cardW", label: "카드 너비 (px)", min: 400, max: 1440 }, { type: "number", key: "gap", label: "카드 사이 간격", min: 0, max: 600 }],
+        [{ type: "number", key: "offsetY", label: "전체 위아래 위치", min: -1000, max: 1000 }, { type: "number", key: "radius", label: "모서리 둥글기", min: 0, max: 80 }]] },
+    { title: "① 위 카드 (뿅 → 딤 → 숫자)", durKey: "1", hint: "이미지 비율 그대로 카드가 돼요. 비우면 회색 자리 표시.",
+      rows: [[{ type: "images", key: "img.top", label: "위 카드 이미지", max: 1, video: true }],
+        [{ key: "num1", label: "위 숫자" }, { key: "suffix", label: "뒤 글자 (days …)" }],
+        [{ type: "number", key: "d1", label: "뿅 길이", min: 4, max: 40 }, { type: "number", key: "d2", label: "멈춤", min: 0, max: 60 }, { type: "number", key: "d3", label: "딤 길이", min: 2, max: 40 }, { type: "number", key: "d4", label: "도르륵 길이", min: 8, max: 120 }]] },
+    { title: "② 아래 카드 (같은 순서)", durKey: "2",
+      rows: [[{ type: "images", key: "img.bot", label: "아래 카드 이미지", max: 1, video: true }],
+        [{ key: "num2", label: "아래 숫자" }, { type: "number", key: "d5", label: "위 카드 끝나고 쉬는 프레임 (음수면 겹침)", min: -80, max: 60 }]] },
+    { title: "③ 딤 · 숫자 모양", hint: "도는 횟수가 클수록 오래 도르륵 굴러요. 오른쪽 자리일수록 한 바퀴씩 더 돌아요.",
+      rows: [[{ type: "number", key: "dim", label: "딤 진하기 (0~1)", min: 0, max: 1 }, { type: "number", key: "blur", label: "딤 블러 (px)", min: 0, max: 30 }],
+        [{ type: "number", key: "numSize", label: "숫자 크기", min: 60, max: 500 }, { type: "number", key: "suffixSize", label: "뒤 글자 크기", min: 30, max: 400 }, { type: "number", key: "spins", label: "도는 횟수", min: 0, max: 6 }],
+        [{ type: "color", key: "colors.glow", label: "빛 색" }, { type: "color", key: "colors.numTop", label: "숫자 위쪽 색" }, { type: "color", key: "colors.numBot", label: "숫자 아래쪽 색" }],
+        [{ type: "number", key: "glowPower", label: "빛 세기 (0~3)", min: 0, max: 3 }, { type: "color", key: "colors.empty", label: "빈 카드 색" }]] },
+    { title: "④ 끝 유지", durKey: "4", rows: [[{ type: "number", key: "d6", label: "끝 유지 (프레임)", min: 0, max: 240 }]] },
+  ],
+  images: { "img.top": [], "img.bot": [] },
+  durations: { 1: () => T().one, 2: () => +S.d5 + T().one, 4: S => +S.d6 },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T();
+    if (S.keyMode !== "none") { ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H); }
+    const A = cardSize("img.top"), B = cardSize("img.bot"), gap = +S.gap || 0;
+    const tot = A.h + gap + B.h, y0 = (H - tot) / 2 + (+S.offsetY || 0);
+    drawCard(f, t.b, (W - B.w) / 2, y0 + A.h + gap, B.w, B.h, B.im, S.num2, "아래 카드 이미지");
+    drawCard(f, t.a, (W - A.w) / 2, y0, A.w, A.h, A.im, S.num1, "위 카드 이미지");
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
