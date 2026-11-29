@@ -14,11 +14,11 @@ const S = {
   showCap: false, capHi: "프로필 링크에서도", capRest: " 확인해 주세요",
   cardY: 405, zoom: 1.46, showCursor: true,
   colors: { card: "#f7f8fa", ring: "#e8336b", name: "#111111", sub: "#5b5d61", linkBg: "#d3ebf5", link: "#3346d3", badge: "#1d9bf0", capBg: "#2b2b2b", capHi: "#ffd21f", capText: "#ffffff", empty: "#c9cbcf" },
-  a0: 10, d1: 6, d2: 8, d3: 12, d4: 30,
+  a0: 10, h0: 16, d1: 12, d2: 8, d3: 12, d4: 24, zoomOut: false,
 };
 // 카드 기준 크기 (1440 화면)
 const CX = 69, CW = 1302, CH = 1378;
-const T = () => { const a = S.appear === "cut" ? 0 : +S.a0, zi = a, ze = zi + +S.d1, pS = ze + +S.d2, pE = pS + 6, zo = pE + 2, zoE = zo + +S.d3; return { a, zi, ze, pS, pE, zo, zoE, total: zoE + +S.d4 }; };
+const T = () => { const a = S.appear === "cut" ? 0 : +S.a0, zi = a + +S.h0, ze = zi + +S.d1, pS = ze + +S.d2, pE = pS + 6, zo = pE + 2, zoE = zo + (S.zoomOut ? +S.d3 : 0); return { a, zi, ze, pS, pE, zo, zoE, total: zoE + +S.d4 }; };
 
 // 카드 안쪽 내용 (카드 좌상단 = 0,0)
 const L = { av: [161, 175, 118], name: [323, 121], l1: [323, 196], l2: [323, 256], link: [55, 353, 883, 108], grid: [55, 513, 1192, 836] };
@@ -63,7 +63,7 @@ function cursor(x, y, sc, alpha, press) {
 
 E.start({
   title: "모션 18 · 프로필 카드 줌인 → 바이오 링크 클릭", group: "릴스04 템플릿", file: "motion18", state: S, alpha: true,
-  intro: "프로필 카드가 나오고, 카드 안쪽만 확 줌인되면서 커서가 바이오 링크로 올라가 클릭해요. 클릭하면 커서가 회색으로 눌리고, 다시 줌아웃돼 아래 사진 6장이 다 보여요.",
+  intro: "프로필 카드가 뿅 나와서 사진 6장까지 전체가 보이고, 카드 안쪽이 바이오 링크 쪽으로 줌인되면서 커서가 링크를 클릭해요. 클릭하면 커서가 회색으로 눌려요. '클릭 후 다시 줌아웃'을 켜면 끝에 다시 전체로 돌아와요.",
   sections: [
     { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키 (그림자 없음)"], ["none", "투명"]] }],
         [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }],
@@ -75,8 +75,8 @@ E.start({
         [{ key: "line1", label: "이름 줄" }, { key: "line2", label: "소개 줄" }],
         [{ key: "link", label: "바이오 링크" }],
         [{ type: "images", key: "img.grid", label: "아래 사진 (최대 6장)", max: 6 }]] },
-    { title: "② 줌인 → 링크 클릭 → 줌아웃", durKey: "2",
-      rows: [[{ type: "number", key: "zoom", label: "줌 배율", min: 1, max: 2.5 }],
+    { title: "② 전체 보여주기 → 링크 줌 → 클릭", durKey: "2",
+      rows: [[{ type: "number", key: "zoom", label: "줌 배율", min: 1, max: 2.5 }, { type: "number", key: "h0", label: "전체 보여주는 시간", min: 0, max: 90 }, { type: "bool", key: "zoomOut", label: "클릭 후 다시 줌아웃" }],
         [{ type: "number", key: "d1", label: "줌인 길이", min: 2, max: 30 }, { type: "number", key: "d2", label: "클릭 전 멈춤", min: 0, max: 40 }, { type: "number", key: "d3", label: "줌아웃 길이", min: 4, max: 40 }]] },
     { title: "③ 자막 + 끝 유지", durKey: "3",
       rows: [[{ type: "bool", key: "showCap", label: "자막 보이기" }, { key: "capHi", label: "노란 글자" }, { key: "capRest", label: "흰 글자" }],
@@ -91,7 +91,7 @@ E.start({
     ctx = E.ctx; const t = T();
     if (S.keyMode !== "none") { ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H); }
     const cy = +S.cardY, ap = t.a ? prog(f, 0, t.a) : 1;
-    const zIn = easeOut(prog(f, t.zi, t.ze)), zOut = easeInOut(prog(f, t.zo, t.zoE)), Z = 1 + (+S.zoom - 1) * zIn * (1 - zOut);
+    const zIn = easeInOut(prog(f, t.zi, t.ze)), zOut = S.zoomOut ? easeInOut(prog(f, t.zo, t.zoE)) : 0, Z = 1 + (+S.zoom - 1) * zIn * (1 - zOut);
     const pp = prog(f, t.pS, t.pE), press = pp > 0 && pp < 1 ? Math.sin(Math.PI * pp) : 0, AX = CX + CW * .042, AY = cy;
     ctx.save();
     if (S.appear === "pop") { const s = lerp(.4, 1, back(ap)); ctx.globalAlpha = clamp(ap * 4); ctx.translate(W / 2, cy + CH / 2); ctx.scale(s, s); ctx.translate(-W / 2, -(cy + CH / 2)); }
@@ -105,8 +105,8 @@ E.start({
     if (S.showCursor) {
       const toS = (x, y) => [AX + (CX + x - AX) * Z, AY + (cy + y - AY) * Z];
       const [tx, ty] = toS(lk.lx + 440, lk.ly + lk.lh * .62), [sx, sy] = toS(lk.lx + 420, L.grid[1] + 230);
-      const m = easeInOut(prog(f, t.zi, t.ze + 4)), a = clamp(ap * 3) * (1 - clamp(prog(f, t.zo + 2, t.zo + 8)));
-      cursor(lerp(sx, tx, m), lerp(sy, ty, m), 2.3, a, press > 0 ? press : (f >= t.pE && f < t.zo + 8 ? .5 : 0));
+      const m = easeInOut(prog(f, t.zi, t.ze + 4)), a = clamp(prog(f, t.zi - 4, t.zi + 2)) * (S.zoomOut ? 1 - clamp(prog(f, t.zo + 2, t.zo + 8)) : 1);
+      cursor(lerp(sx, tx, m), lerp(sy, ty, m), 2.3, a, press);
     }
     ctx.restore();
     if (S.showCap && (S.capHi || S.capRest)) {
