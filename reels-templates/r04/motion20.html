@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 20</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const S = {
+  keyMode: "solid", bg: "#16181a", keyBg: "#00ff00", glow: true, offsetY: 0, showClose: true,
+  brand: "Dreamina AI  ×  CapCut", title1: "A Thank-You Gift For ", title2: "CapCut Members", sub: "Your discount, free generations, and credits are ready.",
+  c1Title: "Member Deals", c1Num: "98", c1Sup: "%", c1Suf: "OFF", c1Label: "limited offer", c1Foot: "On the Basic plan",
+  c2Title: "Free Seedance 2.0\nVideos", c2Num: "10", c2Label: "generations", c2Foot: "15s each • 720p",
+  c3Title: "Bonus Credits", c3Num: "500", c3Label: "credits", c3Foot: "For video and image\ncreation.",
+  btn: "Claim exclusive offer", note: "Offer expires in 3 days.", showCursor: true, spins: 2,
+  img: { cards: [] },
+  colors: { num: "#ff6a00", cardText: "#111111", btn: "#f1f1f1", btnText: "#111111", titleA: "#7fe3ef", titleB: "#f5f0c6" },
+  d0: 16, d1: 12, d2: 6, d3: 30, d4: 8, d5: 18, d6: 30,
+};
+const K = 1.38, cx = 720;
+const X = x => cx + (x - 965) * K, L = v => v * K;
+const Y0 = () => (H - L(873)) / 2 + (+S.offsetY || 0), Y = y => Y0() + (y - 237) * K;
+// 타이밍: 인트로 → 카드 3장 톡톡톡 → 숫자 도르륵(카드마다) → 버튼 → 커서 클릭
+const T = () => {
+  const c0 = +S.d0, st = +S.d2, roll = +S.d3, r0 = c0 + +S.d1 * .6, rEnd = r0 + st * 2 + roll, btn = c0 + +S.d1 + st * 2;
+  const mv = rEnd + +S.d4, clk = mv + +S.d5; return { c0, st, roll, r0, rEnd, btn, mv, clk, total: clk + 8 + +S.d6 };
+};
+
+function cardBg(i, x, y, w, h, f) {
+  const im = ((S.img && S.img.cards) || [])[i];
+  ctx.save(); E.rr(x, y, w, h, L(22)); ctx.clip();
+  if (im && im.img) { U.photo(im.img, x, y, w, h, 0); ctx.restore(); return; }
+  const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, "#2fb8f2"); g.addColorStop(.55, "#6fd6f2"); g.addColorStop(1, "#b9ecf6"); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const dr = Math.sin(f * .03 + i) * .04;
+  const blob = (u, v, r, col) => { const rg = ctx.createRadialGradient(x + w * (u + dr), y + h * v, 0, x + w * (u + dr), y + h * v, w * r); rg.addColorStop(0, col); rg.addColorStop(1, col.replace(/[\d.]+\)$/, "0)")); ctx.fillStyle = rg; ctx.fillRect(x, y, w, h); };
+  blob(.75, .15, .55, "rgba(255,255,255,.55)"); blob(.25, .5, .5, "rgba(120,235,250,.7)"); blob(.65, .62, .45, "rgba(255,255,255,.45)");
+  if (i === 1) { blob(.62, .74, .5, "rgba(255,206,58,.95)"); blob(.82, .86, .42, "rgba(255,110,30,.95)"); blob(.45, .97, .4, "rgba(255,70,90,.85)"); blob(1, 1, .35, "rgba(90,90,255,.85)"); blob(.2, .9, .3, "rgba(255,255,255,.4)"); }
+  if (i === 2) { blob(.05, .72, .35, "rgba(255,170,150,.6)"); blob(.4, .95, .5, "rgba(120,170,255,.6)"); }
+  if (i === 0) { blob(.95, .95, .45, "rgba(235,250,255,.8)"); }
+  ctx.restore();
+  E.rr(x, y, w, h, L(22)); ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.stroke();
+}
+// 숫자 도르륵: 자리마다 따로 굴러 멈춤 (왼쪽부터 멈추고 오른쪽 자리는 더 돎)
+function odo(str, x, cy, F, p) {
+  ctx.save(); ctx.font = `500 ${F}px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.fillStyle = S.colors.num;
+  const cw = ctx.measureText("0").width, chars = [...String(str)], digs = chars.filter(c => /\d/.test(c)).length, rowH = F * 1.0; let di = 0;
+  ctx.beginPath(); ctx.rect(0, cy - F * .52, W, F * .98); ctx.clip();
+  for (const c of chars) {
+    if (!/\d/.test(c)) { ctx.fillText(c, x, cy); x += ctx.measureText(c).width; continue; }
+    const order = di++, spins = Math.max(0, Math.round(+S.spins)) + (digs - 1 - order), stg = digs > 1 ? order * .12 : 0;
+    const pp = clamp((p - stg) / (1 - stg)), e = 1 - Math.pow(1 - pp, 3), pos = e * (+c + 10 * spins), base = Math.floor(pos), fr = pos - base;
+    for (let k = -1; k <= 1; k++) {
+      const n = ((base + k) % 10 + 10) % 10, off = (k - fr) * rowH, d = Math.abs(off) / rowH; if (d >= .8) continue;
+      ctx.save(); ctx.globalAlpha *= clamp(1 - d * 1.4); const w = ctx.measureText(String(n)).width; ctx.fillText(String(n), x + (cw - w) / 2, cy - off); ctx.restore();
+    }
+    x += cw;
+  }
+  ctx.restore(); return x;
+}
+function lines(txt, x, y, lh, font, col) { ctx.font = font; ctx.fillStyle = col; ctx.textBaseline = "middle"; String(txt).split("\n").forEach((l, i) => ctx.fillText(l, x, y + i * lh)); }
+// 손가락 커서 (끝 = x,y)
+function hand(x, y, s, press, a) {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); const k = s * (1 - .08 * press); ctx.scale(k, k); ctx.translate(-3, 0);
+  const parts = [[0, 0, 6, 15, 3], [5.6, 7.5, 5.4, 9, 2.7], [10.6, 8.5, 5.4, 9, 2.7], [15.4, 9.8, 5, 8.5, 2.5], [0, 11, 20.4, 13, 5]];
+  const sh = c => parts.forEach(([a, b, w, h, r]) => { ctx.beginPath(); ctx.roundRect(a, b, w, h, r); c(); });
+  ctx.save(); ctx.rotate(-.5); ctx.beginPath(); ctx.roundRect(-9, 15, 10, 5, 2.5); ctx.restore();
+  ctx.lineJoin = "round"; ctx.strokeStyle = "#111"; ctx.lineWidth = 2.6; sh(() => ctx.stroke());
+  ctx.save(); ctx.translate(0, 0); ctx.rotate(-.55); ctx.beginPath(); ctx.roundRect(-8, 16, 10, 5.4, 2.7); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
+  ctx.fillStyle = "#fff"; sh(() => ctx.fill());
+  ctx.strokeStyle = "#111"; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(6, 11); ctx.lineTo(6, 15); ctx.moveTo(11, 12); ctx.lineTo(11, 16); ctx.moveTo(15.8, 12.5); ctx.lineTo(15.8, 16); ctx.stroke();
+  ctx.restore();
+}
+
+E.start({
+  title: "모션 20 · 혜택 카드 3장 + 숫자 도르륵 + 버튼 클릭", group: "릴스04 템플릿", file: "motion20", state: S, alpha: true,
+  intro: "로고와 제목이 떠오르고, 혜택 카드 3장이 차례로 톡톡톡 튀어나와요. 카드마다 98% · 10 · 500 숫자가 도르륵 굴러 멈추고, 마지막에 손가락 커서가 'Claim exclusive offer' 버튼을 눌러요.",
+  sections: [
+    { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키"], ["none", "투명"]] }],
+        [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }, { type: "bool", key: "glow", label: "위쪽 은은한 빛" }],
+        [{ type: "number", key: "offsetY", label: "전체 위아래 위치", min: -800, max: 800 }, { type: "bool", key: "showClose", label: "오른쪽 위 X 버튼" }]] },
+    { title: "① 로고 · 제목 등장", durKey: "1",
+      rows: [[{ key: "brand", label: "로고 줄" }], [{ key: "title1", label: "제목 (흰 글자)" }, { key: "title2", label: "제목 (그라데이션)" }], [{ key: "sub", label: "부제" }],
+        [{ type: "number", key: "d0", label: "길이 (프레임)", min: 4, max: 60 }, { type: "color", key: "colors.titleA", label: "그라데이션 시작" }, { type: "color", key: "colors.titleB", label: "그라데이션 끝" }]] },
+    { title: "② 카드 3장 톡톡톡 + 숫자 도르륵", durKey: "2", hint: "숫자는 자리마다 따로 굴러요. 도는 횟수가 클수록 오래 돌아요. 카드 배경 이미지를 넣으면 그라데이션 대신 써요 (왼쪽부터 순서대로).",
+      rows: [[{ key: "c1Title", label: "카드1 제목" }, { key: "c1Num", label: "카드1 숫자" }, { key: "c1Sup", label: "작은 기호 (%)" }, { key: "c1Suf", label: "뒤 글자 (OFF)" }],
+        [{ key: "c1Label", label: "카드1 숫자 아래" }, { key: "c1Foot", label: "카드1 맨 아래" }],
+        [{ type: "textarea", key: "c2Title", label: "카드2 제목" }, { key: "c2Num", label: "카드2 숫자" }],
+        [{ key: "c2Label", label: "카드2 숫자 아래" }, { key: "c2Foot", label: "카드2 맨 아래" }],
+        [{ key: "c3Title", label: "카드3 제목" }, { key: "c3Num", label: "카드3 숫자" }, { key: "c3Label", label: "카드3 숫자 아래" }],
+        [{ type: "textarea", key: "c3Foot", label: "카드3 맨 아래" }],
+        [{ type: "images", key: "img.cards", label: "카드 배경 (최대 3장, 비우면 그라데이션)", max: 3 }],
+        [{ type: "number", key: "d1", label: "카드 톡 길이", min: 4, max: 40 }, { type: "number", key: "d2", label: "카드 사이 간격", min: 0, max: 30 }, { type: "number", key: "d3", label: "도르륵 길이", min: 8, max: 120 }, { type: "number", key: "spins", label: "도는 횟수", min: 0, max: 6 }],
+        [{ type: "color", key: "colors.num", label: "숫자 색" }, { type: "color", key: "colors.cardText", label: "카드 글자 색" }]] },
+    { title: "③ 버튼 클릭", durKey: "3",
+      rows: [[{ key: "btn", label: "버튼 글자" }, { key: "note", label: "버튼 아래 작은 글" }],
+        [{ type: "bool", key: "showCursor", label: "손가락 커서" }, { type: "number", key: "d4", label: "숫자 멈춘 뒤 쉼", min: 0, max: 60 }, { type: "number", key: "d5", label: "커서 이동", min: 6, max: 60 }, { type: "number", key: "d6", label: "끝 유지", min: 0, max: 240 }],
+        [{ type: "color", key: "colors.btn", label: "버튼 색" }, { type: "color", key: "colors.btnText", label: "버튼 글자" }]] },
+  ],
+  images: { "img.cards": [] },
+  durations: { 1: () => T().c0, 2: () => T().rEnd - T().c0, 3: () => T().total - T().rEnd },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T(), c = S.colors;
+    if (S.keyMode !== "none") {
+      ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H);
+      if (S.glow && S.keyMode === "solid") { const rg = ctx.createRadialGradient(cx, Y(240) - 120, 0, cx, Y(240) - 120, 1100); rg.addColorStop(0, "rgba(130,135,125,.38)"); rg.addColorStop(1, "rgba(130,135,125,0)"); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 26; i++) { const px = ((i * 397) % 1000) / 1000 * W, py = Y(150) + ((i * 613) % 1000) / 1000 * L(700); ctx.fillStyle = `rgba(255,255,255,${.12 + .2 * Math.abs(Math.sin(f * .05 + i))})`; ctx.fillRect(px, py, 2.5, 2.5); } }
+    }
+    const fin = (d, len = 10) => { const p = easeOut(prog(f, d, d + len)); return { a: p, dy: (1 - p) * 40 }; };
+    // 로고 · 제목 · 부제
+    let q = fin(0); ctx.save(); ctx.globalAlpha = q.a; ctx.translate(0, q.dy); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `italic 600 ${L(26)}px ${E.SANS}`; ctx.fillStyle = "#f1f1f1"; ctx.fillText(S.brand, cx, Y(237)); ctx.restore();
+    q = fin(3); ctx.save(); ctx.globalAlpha = q.a; ctx.translate(0, q.dy); ctx.textBaseline = "middle";
+    const tfont = sz => `italic 400 ${sz}px "Didot", "Bodoni 72", "Times New Roman", serif`; let TS = L(62); ctx.font = tfont(TS);
+    const tw0 = ctx.measureText(S.title1 + S.title2).width; if (tw0 > W - 120) { TS *= (W - 120) / tw0; ctx.font = tfont(TS); }
+    const w1 = ctx.measureText(S.title1).width, w2 = ctx.measureText(S.title2).width, tx = cx - (w1 + w2) / 2;
+    ctx.fillStyle = "#ffffff"; ctx.fillText(S.title1, tx, Y(330));
+    const gg = ctx.createLinearGradient(tx + w1, 0, tx + w1 + w2, 0); gg.addColorStop(0, c.titleA); gg.addColorStop(1, c.titleB); ctx.fillStyle = gg; ctx.fillText(S.title2, tx + w1, Y(330)); ctx.restore();
+    q = fin(6); ctx.save(); ctx.globalAlpha = q.a; ctx.translate(0, q.dy); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `400 ${L(25)}px ${E.SANS}`; ctx.fillStyle = "#e9e9e9"; ctx.fillText(S.sub, cx, Y(407)); ctx.restore();
+    // 카드 3장
+    const cards = [
+      { x: 481, title: S.c1Title, num: S.c1Num, sup: S.c1Sup, suf: S.c1Suf, label: S.c1Label, foot: S.c1Foot },
+      { x: 825, title: S.c2Title, num: S.c2Num, label: S.c2Label, foot: S.c2Foot },
+      { x: 1169, title: S.c3Title, num: S.c3Num, label: S.c3Label, foot: S.c3Foot },
+    ];
+    cards.forEach((cd, i) => {
+      const s0 = t.c0 + i * t.st, p = prog(f, s0, s0 + +S.d1); if (f < s0) return;
+      const x = X(cd.x), y = Y(501), w = L(280), h = L(400), s = lerp(.5, 1, back(p));
+      ctx.save(); ctx.globalAlpha = clamp(p * 3); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-(x + w / 2), -(y + h / 2));
+      if (S.keyMode === "solid") E.shadowed(() => { E.rr(x, y, w, h, L(22)); ctx.fillStyle = "#4cc4ef"; ctx.fill(); }, 50, 18, "rgba(0,0,0,.35)");
+      cardBg(i, x, y, w, h, f);
+      ctx.save(); E.rr(x, y, w, h, L(22)); ctx.clip();
+      lines(cd.title, x + L(23), y + L(47), L(30), `700 ${L(25)}px ${E.SANS}`, c.cardText);
+      const rp = prog(f, t.r0 + i * t.st, t.r0 + i * t.st + t.roll), NF = L(86), ny = Y(692);
+      const ex = odo(cd.num, x + L(22), ny, NF, rp);
+      if (cd.sup || cd.suf) { const sa = easeOut(clamp((rp - .55) / .45)); ctx.save(); ctx.globalAlpha *= sa; ctx.fillStyle = c.num; ctx.textBaseline = "middle";
+        ctx.font = `500 ${L(30)}px ${E.SANS}`; ctx.fillText(cd.sup || "", ex + L(10), Y(675)); ctx.font = `500 ${L(38)}px ${E.SANS}`; ctx.fillText(cd.suf || "", ex + L(12), Y(712)); ctx.restore(); }
+      lines(cd.label, x + L(25), Y(750), L(26), `400 ${L(19)}px ${E.SANS}`, "#1d1d1d");
+      const fl = String(cd.foot).split("\n").length; lines(cd.foot, x + L(23), Y(862) - (fl - 1) * L(25), L(25), `400 ${L(19)}px ${E.SANS}`, "#1d1d1d");
+      ctx.restore(); ctx.restore();
+    });
+    // 버튼 + 커서
+    const bp = easeOut(prog(f, t.btn, t.btn + 12)), bx = X(805), by = Y(993), bw = L(320), bh = L(88);
+    const pp = prog(f, t.clk, t.clk + 8), press = pp > 0 && pp < 1 ? Math.sin(Math.PI * pp) : 0, hov = easeOut(prog(f, t.mv + +S.d5 * .6, t.clk));
+    if (bp > 0) {
+      ctx.save(); ctx.globalAlpha = bp; ctx.translate(0, (1 - bp) * 30); const s = (1 + .03 * hov) * (1 - .05 * press); ctx.translate(bx + bw / 2, by + bh / 2); ctx.scale(s, s); ctx.translate(-(bx + bw / 2), -(by + bh / 2));
+      if (hov > 0) { ctx.save(); ctx.shadowColor = "rgba(255,255,255,.5)"; ctx.shadowBlur = 40 * hov; E.rr(bx, by, bw, bh, bh / 2); ctx.fillStyle = c.btn; ctx.fill(); ctx.restore(); }
+      E.rr(bx, by, bw, bh, bh / 2); ctx.fillStyle = c.btn; ctx.fill(); if (press > 0) { ctx.fillStyle = `rgba(0,0,0,${.1 * press})`; ctx.fill(); }
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `500 ${L(25)}px ${E.SANS}`; ctx.fillStyle = c.btnText; ctx.fillText(S.btn, bx + bw / 2, by + bh / 2 + 1);
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = bp; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `400 ${L(19)}px ${E.SANS}`; ctx.fillStyle = "#a3a3a3"; ctx.fillText(S.note, cx, Y(1110)); ctx.restore();
+    }
+    U.ripple(bx + bw * .62, by + bh * .62, prog(f, t.clk + 2, t.clk + 20), "#ffffff", 140);
+    if (S.showCursor && f >= t.rEnd) {
+      const m = easeInOut(prog(f, t.mv, t.mv + +S.d5)), a = easeOut(prog(f, t.rEnd, t.mv + 4));
+      hand(lerp(W * .82, bx + bw * .62, m), lerp(H * .86, by + bh * .62, m), 3.2, press, a);
+    }
+    if (S.showClose) { const a = easeOut(prog(f, 0, 12)); ctx.save(); ctx.globalAlpha = a; const x0 = W - 150, y0 = 170; E.rr(x0, y0, 90, 90, 14); ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fill();
+      ctx.strokeStyle = "#f2f2f2"; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x0 + 30, y0 + 30); ctx.lineTo(x0 + 60, y0 + 60); ctx.moveTo(x0 + 60, y0 + 30); ctx.lineTo(x0 + 30, y0 + 60); ctx.stroke(); ctx.restore(); }
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
