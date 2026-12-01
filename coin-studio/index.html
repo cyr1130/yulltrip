@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코인 스튜디오</title>
+<style>
+  :root {
+    --bg: #0d0e10; --panel: #17181b; --line: #2a2c31; --text: #eceef2; --sub: #9a9ea8;
+    --accent: #7aa7ff; --chip: #222429;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif; }
+  .app { display: grid; grid-template-columns: 1fr 300px; height: 100%; }
+  .stage { position: relative; overflow: hidden; cursor: grab; touch-action: none; }
+  .stage:active { cursor: grabbing; }
+  .stage.checker { background: repeating-conic-gradient(#1b1c20 0 25%, #141518 0 50%) 0 0 / 24px 24px; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .hint { position: absolute; left: 16px; bottom: 14px; color: var(--sub); font-size: 12px; pointer-events: none; }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--sub); }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 16px; }
+  h1 { font-size: 15px; margin: 0 0 14px; }
+  section { border-top: 1px solid var(--line); padding: 12px 0; }
+  section > .t { color: var(--sub); font-size: 11px; letter-spacing: .04em; margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  button, select { font: inherit; color: var(--text); background: var(--chip); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  button:hover { border-color: #3a3d44; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #0b1020; }
+  button.primary { width: 100%; background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; padding: 10px; }
+  button.wide { width: 100%; margin-top: 6px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  label.row { display: grid; grid-template-columns: 58px 1fr 44px; align-items: center; gap: 8px; margin: 6px 0; }
+  label.row span:last-child { text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .inline { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .inline select { flex: 1; }
+  .check { display: flex; gap: 8px; align-items: center; margin-top: 8px; color: var(--sub); }
+  .status { color: var(--sub); font-size: 12px; margin-top: 8px; min-height: 16px; }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 55vh auto; height: auto; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div class="app">
+  <div class="stage checker" id="stage">
+    <div class="loading" id="loading">코인 만드는 중…</div>
+    <div class="hint">드래그: 회전 · Shift+드래그: 기울기(Z)</div>
+  </div>
+  <aside>
+    <h1>코인 스튜디오</h1>
+
+    <section>
+      <div class="t">구도 프리셋</div>
+      <div class="chips" id="presets"></div>
+      <button class="wide" id="random">🎲 랜덤 구도</button>
+    </section>
+
+    <section>
+      <div class="t">회전 (도)</div>
+      <label class="row"><span>X 앞뒤</span><input type="range" id="rx" min="-180" max="180" step="1"><span id="rxv"></span></label>
+      <label class="row"><span>Y 좌우</span><input type="range" id="ry" min="-180" max="180" step="1"><span id="ryv"></span></label>
+      <label class="row"><span>Z 기울기</span><input type="range" id="rz" min="-180" max="180" step="1"><span id="rzv"></span></label>
+      <label class="check"><input type="checkbox" id="spin"> 자동 회전 (미리보기)</label>
+    </section>
+
+    <section>
+      <div class="t">각인</div>
+      <div class="chips" id="marks">
+        <button data-mark="butterfly" aria-pressed="true">나비 로고</button>
+        <button data-mark="won" aria-pressed="false">₩</button>
+        <button data-mark="none" aria-pressed="false">없음</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="t">재질</div>
+      <div class="chips" id="finish">
+        <button data-f="gloss" aria-pressed="true">유광</button>
+        <button data-f="matte" aria-pressed="false">무광</button>
+      </div>
+      <div class="t" style="margin-top:10px">코인 색</div>
+      <div class="chips" id="colors"></div>
+      <label class="row"><span>밝기</span><input type="range" id="exp" min="0.5" max="1.8" step="0.01"><span id="expv"></span></label>
+      <label class="row"><span>거칠기</span><input type="range" id="rough" min="0.02" max="0.7" step="0.01"><span id="roughv"></span></label>
+      <label class="row"><span>엣지광</span><input type="range" id="fres" min="0" max="1" step="0.01"><span id="fresv"></span></label>
+    </section>
+
+    <section>
+      <div class="t">심볼 색 (각인만 따로)</div>
+      <div class="chips" id="markColors"></div>
+      <div class="chips" id="markType" style="margin-top:6px">
+        <button data-mt="metal" aria-pressed="true">금속</button>
+        <button data-mt="enamel" aria-pressed="false">에나멜 (칠한 색)</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="t">미리보기 배경</div>
+      <div class="chips" id="bgs">
+        <button data-bg="transparent" aria-pressed="true">투명</button>
+        <button data-bg="#000000" aria-pressed="false">검정</button>
+        <button data-bg="#ffffff" aria-pressed="false">화이트</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="t">PNG 추출</div>
+      <div class="inline">
+        <select id="size">
+          <option value="1024">1024px</option>
+          <option value="2048" selected>2048px</option>
+          <option value="4096">4096px</option>
+        </select>
+        <select id="outbg">
+          <option value="transparent" selected>투명 배경</option>
+          <option value="preview">미리보기 배경 포함</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="trim" checked> 여백 잘라내기 (코인에 딱 맞게)</label>
+      <button class="primary" id="export" style="margin-top:10px">지금 구도 PNG 저장</button>
+      <div class="inline">
+        <select id="batchN">
+          <option value="4">4장</option>
+          <option value="6" selected>6장</option>
+          <option value="10">10장</option>
+        </select>
+        <button id="batch" style="flex:2">랜덤 구도 여러 장 저장</button>
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const deg = THREE.MathUtils.degToRad, rad = THREE.MathUtils.radToDeg;
+
+// ───────────────────────── renderer / scene ─────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.setClearColor(0x000000, 0);
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
+camera.position.set(0, 0, 6.2);
+
+// Bright studio environment (shader-built): dark floor → white sky gradient dome + HDR softboxes.
+// Lights stay fixed to the camera; only the coin turns, so every angle gets the same studio look.
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 64, 32), new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `varying vec3 vP; void main(){
+    float t = vP.y*0.5+0.5;
+    vec3 c = mix(vec3(0.03,0.03,0.035), vec3(1.0,1.02,1.05), smoothstep(0.42,0.75,t));
+    gl_FragColor = vec4(c,1.); }`,
+})));
+const softbox = (w, h, pos, intensity) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(intensity), side: THREE.DoubleSide }));
+  m.position.set(...pos); m.lookAt(0, 0, 0); envScene.add(m);
+};
+softbox(14, 6, [-6, 8, 6], 6);   // key, upper-left front
+softbox(3, 14, [9, 0, 4], 4);    // tall strip right → rim streak
+softbox(10, 2, [0, -7, 6], 1.2); // low fill
+softbox(8, 8, [0, 2, -10], 3);   // back light
+scene.environment = pmrem.fromScene(envScene, 0.015).texture;
+
+const key = new THREE.DirectionalLight(0xffffff, 3.0); key.position.set(-4, 5, 4); scene.add(key);
+const rimL = new THREE.DirectionalLight(0xffffff, 1.8); rimL.position.set(5, -3, -2); scene.add(rimL);
+
+// ───────────────────────── material (+ fresnel edge glow) ─────────────────────────
+const fresU = { value: 0.3 };
+const metal = new THREE.MeshPhysicalMaterial({ color: '#d8dade', metalness: 1, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+// symbol (embossed mark) gets its own material so it can take a different colour / finish
+const markMat = metal.clone();
+markMat.onBeforeCompile = metal.onBeforeCompile = (sh) => {
+  sh.uniforms.uFres = fresU;
+  sh.fragmentShader = 'uniform float uFres;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `
+    #include <dithering_fragment>
+    float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.5);
+    gl_FragColor.rgb += vec3(0.9, 0.93, 1.0) * fr * uFres;
+  `);
+};
+
+// ───────────────────────── coin body ─────────────────────────
+const FACE = 0.085;
+const prof = [
+  [0, FACE], [0.80, FACE], [0.835, 0.095], [0.865, 0.15], [0.885, 0.185], [0.92, 0.2],
+  [0.965, 0.192], [0.993, 0.165], [1.0, 0.12], [1.0, -0.12], [0.993, -0.165], [0.965, -0.192],
+  [0.92, -0.2], [0.885, -0.185], [0.865, -0.15], [0.835, -0.095], [0.80, -FACE], [0, -FACE],
+].map(([r, y]) => new THREE.Vector2(r, y)).reverse();
+const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 160), metal);
+body.rotation.x = Math.PI / 2;
+
+// ───────────────────────── embossed marks ─────────────────────────
+const ext = (shapes, depth, bt = 0.05, bs = 0.035) => new THREE.ExtrudeGeometry(shapes, {
+  depth, bevelEnabled: true, bevelThickness: bt, bevelSize: bs, bevelSegments: 10, curveSegments: 48,
+});
+function wonGeometries() {
+  const w = [
+    [-1.06, 0.8], [-0.74, 0.8], [-0.45, -0.231], [-0.16, 0.8], [0.16, 0.8], [0.45, -0.231],
+    [0.74, 0.8], [1.06, 0.8], [0.61, -0.8], [0.29, -0.8], [0, 0.231], [-0.29, -0.8], [-0.61, -0.8],
+  ].map(([x, y]) => new THREE.Vector2(x, y)).reverse();
+  const bar = (y) => new THREE.Shape([[-1.18, y - 0.08], [1.18, y - 0.08], [1.18, y + 0.08], [-1.18, y + 0.08]].map(([x, yy]) => new THREE.Vector2(x, yy)));
+  return { scale: 0.5, geos: [ext(new THREE.Shape(w), 0.1), ext([bar(0.2), bar(-0.17)], 0.06)] };
+}
+function butterflyGeometries() {
+  // One wing = two stacked lobes, pinched outside, straight inner edge (same SDF as butterfly-pink-jelly.html)
+  const r = 0.52;
+  const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+  const sdf = (x, y) => {
+    const c1 = Math.hypot(x + 0.5, y - r) - r, c2 = Math.hypot(x + 0.5, y + r) - r;
+    const cap = Math.max(Math.hypot(x + 0.5, Math.max(Math.abs(y) - r, 0)) - r, -0.5 - x);
+    return Math.min(smin(c1, c2, 0.16), cap);
+  };
+  const e = 1e-4;
+  const grad = (x, y) => { const gx = (sdf(x + e, y) - sdf(x - e, y)) / (2 * e), gy = (sdf(x, y + e) - sdf(x, y - e)) / (2 * e); const l = Math.hypot(gx, gy) || 1; return [gx / l, gy / l]; };
+  const snap = (x, y) => { for (let i = 0; i < 8; i++) { const d = sdf(x, y), [gx, gy] = grad(x, y); x -= d * gx; y -= d * gy; } return [x, y]; };
+  const pts = [];
+  let [x, y] = snap(0.1, 0); const sx = x, sy = y, ds = 0.008;
+  for (let i = 0; i < 4000; i++) {
+    pts.push(new THREE.Vector2(x, y));
+    const [gx, gy] = grad(x, y);
+    [x, y] = snap(x - gy * ds, y + gx * ds);
+    if (i > 50 && Math.hypot(x - sx, y - sy) < ds * 1.5) break;
+  }
+  const inset = 0.03;
+  const wing = pts.map((p) => { const [gx, gy] = grad(p.x, p.y); return new THREE.Vector2(p.x - gx * inset, p.y - gy * inset); });
+  if (THREE.ShapeUtils.isClockWise(wing)) wing.reverse();
+  const off = 0.02 + 0.16 / 2;
+  const L = new THREE.Shape(wing.map((p) => new THREE.Vector2(p.x - off, p.y)));
+  const R = new THREE.Shape(wing.map((p) => new THREE.Vector2(-(p.x - off), p.y)).reverse());
+  return { scale: 0.5, geos: [ext([L, R], 0.07, 0.06, inset)] };
+}
+const markCache = {};
+const getMark = (m) => (markCache[m] ??= m === 'won' ? wonGeometries() : butterflyGeometries());
+
+const coin = new THREE.Group();
+coin.add(body);
+const front = new THREE.Group(), back = new THREE.Group();
+front.position.z = FACE;
+back.position.z = -FACE; back.rotation.y = Math.PI; // back face reads correctly when flipped
+coin.add(front, back);
+scene.add(coin);
+
+function setMark(m) {
+  for (const g of [front, back]) g.clear();
+  if (m !== 'none') {
+    const { scale, geos } = getMark(m);
+    for (const g of [front, back]) {
+      for (const geo of geos) g.add(new THREE.Mesh(geo, markMat));
+      g.scale.setScalar(scale);
+    }
+  }
+  state.mark = m;
+  pressed('marks', 'mark', m);
+}
+
+// ───────────────────────── state / UI ─────────────────────────
+const state = { rx: -36, ry: 29, rz: 18, mark: 'butterfly', bg: 'transparent', spin: false,
+  finish: 'gloss', markColor: null, markType: 'metal' };
+// 유광 = mirror chrome + clearcoat; 무광 = satin / bead-blasted metal (wide soft highlights, no coat)
+const FINISH = { gloss: { rough: 0.24, fres: 0.3, coat: 0.6 }, matte: { rough: 0.58, fres: 0.12, coat: 0 } };
+function applyLook() {
+  metal.clearcoat = FINISH[state.finish].coat;
+  markMat.color.copy(state.markColor ? new THREE.Color(state.markColor) : metal.color);
+  if (state.markType === 'enamel' && state.markColor) {
+    // painted symbol: dielectric colour, a touch glossier than the body on 유광, flat on 무광
+    markMat.metalness = 0;
+    markMat.roughness = state.finish === 'gloss' ? 0.3 : 0.7;
+    markMat.clearcoat = state.finish === 'gloss' ? 1 : 0;
+    markMat.clearcoatRoughness = 0.08;
+  } else {
+    markMat.metalness = 1; markMat.roughness = metal.roughness;
+    markMat.clearcoat = metal.clearcoat; markMat.clearcoatRoughness = metal.clearcoatRoughness;
+  }
+}
+function setFinish(f) {
+  state.finish = f; pressed('finish', 'f', f);
+  for (const [k, v] of [['rough', FINISH[f].rough], ['fres', FINISH[f].fres]]) { $(k).value = v; $(k).oninput?.(); }
+  applyLook();
+}
+const PRESETS = [
+  ['기본 사선', -36, 29, 18],
+  ['정면', 0, 0, 0],
+  ['살짝 기울임', -18, -22, -8],
+  ['반대 사선', -34, -38, -20],
+  ['누운 코인', -68, 10, 12],
+  ['옆면', -10, 78, 8],
+  ['위에서', -80, 0, 0],
+  ['세움(엣지)', 0, 88, 0],
+  ['뒷면', 20, 160, -15],
+];
+const COLORS = [
+  ['실버', '#d8dade'], ['골드', '#f2c95c'], ['로즈골드', '#ecb59f'], ['블랙크롬', '#3b3d42'], ['블루', '#9ab8ff'],
+];
+
+$('presets').innerHTML = PRESETS.map(([n], i) => `<button data-i="${i}">${n}</button>`).join('');
+$('presets').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const [, x, y, z] = PRESETS[+b.dataset.i]; setRot(x, y, z); };
+$('colors').innerHTML = COLORS.map(([n, c], i) =>
+  `<button data-c="${c}" aria-pressed="${i === 0}"><span class="sw" style="background:${c}"></span>${n}</button>`).join('') +
+  `<button id="pickBtn" data-c="__pick"><input type="color" id="pick" value="#d8dade" style="width:16px;height:14px;border:0;padding:0;background:none;vertical-align:-2px"> 직접</button>`;
+$('colors').onclick = (e) => {
+  const b = e.target.closest('button[data-c]'); if (!b || b.dataset.c === '__pick') return;
+  metal.color.set(b.dataset.c); pressed('colors', 'c', b.dataset.c); applyLook();
+};
+$('pick').oninput = (e) => { metal.color.set(e.target.value); pressed('colors', 'c', '__pick'); applyLook(); };
+// "직접" chips: clicking anywhere on the chip opens the colour picker (the swatch alone was too small to hit)
+const openPicker = (input) => (e) => {
+  if (e.target === input) return;
+  e.stopPropagation();
+  try { input.showPicker(); } catch { input.click(); }
+};
+$('pickBtn').addEventListener('click', openPicker($('pick')));
+$('finish').onclick = (e) => { const b = e.target.closest('button'); if (b) setFinish(b.dataset.f); };
+const MARK_COLORS = [
+  ['본체와 같게', ''], ['바비톡 핑크', '#ff3d8b'], ['골드', '#f2c95c'], ['실버', '#d8dade'], ['블랙', '#1d1e22'], ['화이트', '#f4f4f2'], ['블루', '#3d6dff'],
+];
+$('markColors').innerHTML = MARK_COLORS.map(([n, c], i) =>
+  `<button data-c="${c}" aria-pressed="${i === 0}">${c ? `<span class="sw" style="background:${c}"></span>` : ''}${n}</button>`).join('') +
+  `<button id="markPickBtn" data-c="__pick"><input type="color" id="markPick" value="#ff3d8b" style="width:16px;height:14px;border:0;padding:0;background:none;vertical-align:-2px"> 직접</button>`;
+const setMarkColor = (c) => { state.markColor = c || null; pressed('markColors', 'c', c); applyLook(); };
+$('markColors').onclick = (e) => { const b = e.target.closest('button[data-c]'); if (b && b.dataset.c !== '__pick') setMarkColor(b.dataset.c); };
+$('markPick').oninput = (e) => { setMarkColor(e.target.value); pressed('markColors', 'c', '__pick'); };
+$('markPickBtn').addEventListener('click', openPicker($('markPick')));
+$('markType').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.markType = b.dataset.mt; pressed('markType', 'mt', state.markType); applyLook();
+};
+$('marks').onclick = (e) => { const b = e.target.closest('button'); if (b) setMark(b.dataset.mark); };
+$('bgs').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.bg = b.dataset.bg; pressed('bgs', 'bg', state.bg);
+  stage.classList.toggle('checker', state.bg === 'transparent');
+  stage.style.background = state.bg === 'transparent' ? '' : state.bg;
+};
+function pressed(group, key, val) {
+  for (const b of $(group).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[key] === val));
+}
+
+const sliders = {
+  rx: (v) => { state.rx = v; }, ry: (v) => { state.ry = v; }, rz: (v) => { state.rz = v; },
+  exp: (v) => { renderer.toneMappingExposure = v; },
+  rough: (v) => { metal.roughness = v; applyLook(); },
+  fres: (v) => { fresU.value = v; },
+};
+const init = { rx: state.rx, ry: state.ry, rz: state.rz, exp: 0.95, rough: 0.24, fres: 0.3 };
+for (const k in sliders) {
+  const el = $(k);
+  el.value = init[k];
+  const apply = () => { const v = +el.value; sliders[k](v); $(k + 'v').textContent = Number.isInteger(+el.step) ? Math.round(v) + '°' : v.toFixed(2); };
+  el.oninput = apply; apply();
+}
+const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+function setRot(x, y, z) {
+  [state.rx, state.ry, state.rz] = [x, y, z].map((a) => Math.round(wrap(a)));
+  for (const k of ['rx', 'ry', 'rz']) { $(k).value = state[k]; $(k + 'v').textContent = state[k] + '°'; }
+}
+$('spin').onchange = (e) => { state.spin = e.target.checked; };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const randomRot = () => [rnd(-70, 25), rnd(-60, 60) * (Math.random() < 0.15 ? 2.6 : 1), rnd(-35, 35)];
+$('random').onclick = () => setRot(...randomRot());
+
+// Drag on the stage turns the coin (screen-space trackball): horizontal → Y, vertical → X, Shift → Z.
+let drag = null;
+stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointerup', () => { drag = null; });
+stage.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+  if (e.shiftKey) setRot(state.rx, state.ry, state.rz - dx * 0.5);
+  else setRot(state.rx + dy * 0.5, state.ry + dx * 0.5, state.rz);
+});
+
+// ───────────────────────── render loop ─────────────────────────
+function applyRot() { coin.rotation.set(deg(state.rx), deg(state.ry), deg(state.rz)); }
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // keep the coin fully in frame on narrow screens
+  camera.position.z = 6.2 * Math.max(1, 1 / camera.aspect);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+let last = performance.now();
+function loop(now) {
+  const dt = (now - last) / 1000; last = now;
+  if (state.spin && !drag) setRot(state.rx, state.ry + dt * 40, state.rz);
+  applyRot();
+  scene.background = null;
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+// ───────────────────────── export ─────────────────────────
+function renderStill(size, bg) {
+  const prevPR = renderer.getPixelRatio(), prevSize = renderer.getSize(new THREE.Vector2());
+  const prevAspect = camera.aspect, prevZ = camera.position.z;
+  renderer.setPixelRatio(1);
+  renderer.setSize(size, size, false);
+  camera.aspect = 1; camera.position.z = 6.2; camera.updateProjectionMatrix();
+  applyRot();
+  scene.background = bg === 'transparent' ? null : new THREE.Color(bg);
+  renderer.render(scene, camera);
+  const out = document.createElement('canvas');
+  out.width = out.height = size;
+  out.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  scene.background = null;
+  renderer.setPixelRatio(prevPR);
+  renderer.setSize(prevSize.x, prevSize.y, false);
+  camera.aspect = prevAspect; camera.position.z = prevZ; camera.updateProjectionMatrix();
+  return out;
+}
+// Crop to the coin's alpha bounds (+3% padding). Only meaningful on a transparent render.
+function trimCanvas(c) {
+  const ctx = c.getContext('2d'), { width: W, height: H } = c;
+  const a = ctx.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (a[(y * W + x) * 4 + 3] > 2) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return c;
+  const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+  const o = document.createElement('canvas');
+  o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o;
+}
+function exportCanvas() {
+  const size = +$('size').value;
+  const bg = $('outbg').value === 'preview' ? state.bg : 'transparent';
+  let c = renderStill(size, bg);
+  if ($('trim').checked && bg === 'transparent') c = trimCanvas(c);
+  return c;
+}
+const fileName = (tag = '') => `coin-${state.mark}${tag}-x${state.rx}_y${state.ry}_z${state.rz}.png`;
+function download(c, name) {
+  return new Promise((res) => c.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); res(); }, 400);
+  }, 'image/png'));
+}
+const status = (t) => { $('status').textContent = t; };
+$('export').onclick = async () => {
+  const c = exportCanvas();
+  await download(c, fileName());
+  status(`저장: ${fileName()} (${c.width}×${c.height})`);
+};
+$('batch').onclick = async () => {
+  const n = +$('batchN').value, keep = [state.rx, state.ry, state.rz];
+  for (let i = 0; i < n; i++) {
+    setRot(...randomRot());
+    status(`저장 중… ${i + 1}/${n}`);
+    await download(exportCanvas(), fileName(`-${String(i + 1).padStart(2, '0')}`));
+  }
+  setRot(...keep);
+  status(`${n}장 저장 완료 (브라우저가 여러 파일 다운로드 허용을 물으면 허용해 주세요)`);
+};
+// hook for headless rendering: window.renderCoin({rx,ry,rz,mark,size,trim}) → dataURL
+window.renderCoin = (o = {}) => {
+  if (o.mark) setMark(o.mark);
+  if (o.color) metal.color.set(o.color);
+  if (o.finish) setFinish(o.finish);
+  if ('markColor' in o) { state.markColor = o.markColor || null; pressed('markColors', 'c', o.markColor || ''); }
+  if (o.markType) { state.markType = o.markType; pressed('markType', 'mt', o.markType); }
+  applyLook();
+  setRot(o.rx ?? state.rx, o.ry ?? state.ry, o.rz ?? state.rz);
+  let c = renderStill(o.size || 2048, o.bg || 'transparent');
+  if (o.trim !== false && (o.bg || 'transparent') === 'transparent') c = trimCanvas(c);
+  return c.toDataURL('image/png');
+};
+
+setMark('butterfly');
+resize();
+$('loading').remove();
+window.READY = true;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
