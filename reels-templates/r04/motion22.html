@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 22</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="assets_m18.js"></script><script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const S = {
+  keyMode: "solid", bg: "#e6e7e9", keyBg: "#00ff00", appear: "pop",
+  img: { avatar: [] },
+  name: "prompt_what", verified: true, line1: "프롬왓 | AI 크리에이터", line2: "바로 써먹는 AI 트렌드 & 제작 노하우", link: "litt.ly/prompt_what",
+  showCap: false, capHi: "프로필 링크에서도", capRest: " 확인해 주세요",
+  cardY: 1020, zoom: 1.3, showCursor: true,
+  colors: { card: "#f7f8fa", ring: "#e8336b", name: "#111111", sub: "#5b5d61", linkBg: "#d3ebf5", link: "#3346d3", badge: "#1d9bf0", capBg: "#2b2b2b", capHi: "#ffd21f", capText: "#ffffff", empty: "#c9cbcf" },
+  a0: 10, h0: 16, d1: 12, d2: 8, d3: 12, d4: 24, zoomOut: false,
+};
+// 카드 기준 크기 (1440 화면)
+const CX = 69, CW = 1302, CH = 520;
+const T = () => { const a = S.appear === "cut" ? 0 : +S.a0, zi = a + +S.h0, ze = zi + +S.d1, pS = ze + +S.d2, pE = pS + 6, zo = pE + 2, zoE = zo + (S.zoomOut ? +S.d3 : 0); return { a, zi, ze, pS, pE, zo, zoE, total: zoE + +S.d4 }; };
+
+// 카드 안쪽 내용 (카드 좌상단 = 0,0)
+const L = { av: [161, 175, 118], name: [323, 121], l1: [323, 196], l2: [323, 256], link: [55, 353, 883, 108], grid: [55, 513, 1192, 836] };
+function verified(x, y, r, col) {
+  ctx.save(); ctx.beginPath();
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? r * .86 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = r * .2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(x - r * .38, y + r * .02); ctx.lineTo(x - r * .1, y + r * .3); ctx.lineTo(x + r * .42, y - r * .28); ctx.stroke(); ctx.restore();
+}
+function linkIcon(x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-Math.PI / 4); ctx.strokeStyle = col; ctx.lineWidth = s * .13;
+  E.rr(-s * .62, -s * .2, s * .62, s * .4, s * .2); ctx.stroke(); E.rr(0, -s * .2, s * .62, s * .4, s * .2); ctx.stroke(); ctx.restore();
+}
+function content(press) {
+  const c = S.colors, [ax, ay, ar] = L.av;
+  ctx.beginPath(); ctx.arc(ax, ay, ar, 0, 7); ctx.strokeStyle = c.ring; ctx.lineWidth = 7; ctx.stroke();
+  ctx.beginPath(); ctx.arc(ax, ay, ar - 7, 0, 7); ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(ax, ay, ar - 14, 0, 7); ctx.clip(); const av = U.img(S, "img.avatar");
+  if (av) U.photo(av, ax - ar + 14, ay - ar + 14, (ar - 14) * 2, (ar - 14) * 2, 0); else { ctx.fillStyle = c.empty; ctx.fill(); } ctx.restore();
+  ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  ctx.font = `700 60px ${E.SANS}`; ctx.fillStyle = c.name; ctx.fillText(S.name, L.name[0], L.name[1]);
+  if (S.verified) verified(L.name[0] + ctx.measureText(S.name).width + 40, L.name[1] + 2, 26, c.badge);
+  ctx.font = `700 43px ${E.SANS}`; ctx.fillText(S.line1, L.l1[0], L.l1[1]);
+  ctx.font = `400 37px ${E.SANS}`; ctx.fillStyle = c.sub; ctx.fillText(S.line2, L.l2[0], L.l2[1]);
+  const [lx, ly, lw, lh] = L.link; E.rr(lx, ly, lw, lh, 36); ctx.fillStyle = c.linkBg; ctx.fill();
+  if (press > 0) { ctx.save(); ctx.globalAlpha = press * .12; ctx.fillStyle = "#000"; ctx.fill(); ctx.restore(); }
+  linkIcon(lx + 66, ly + lh / 2, 46, c.link);
+  ctx.font = `700 47px ${E.SANS}`; ctx.fillStyle = c.link; ctx.fillText(S.link, lx + 102, ly + lh / 2 + 1);
+  return { lx, ly, lw, lh };
+}
+// 커서: 검정 화살표, 누르면 회색
+function cursor(x, y, sc, alpha, press) {
+  if (alpha <= 0) return; ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); const k = sc * (1 - .1 * press); ctx.scale(k, k);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 34); ctx.lineTo(8, 26); ctx.lineTo(14, 39); ctx.lineTo(20, 36); ctx.lineTo(14, 24); ctx.lineTo(25, 24); ctx.closePath();
+  if (S.keyMode !== "green") { ctx.shadowColor = "rgba(0,0,0,.3)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3; }
+  const v = Math.round(lerp(17, 140, press)); ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fill(); ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.6; ctx.lineJoin = "round"; ctx.stroke(); ctx.restore();
+}
+
+E.start({
+  title: "모션 22 · 프로필 상단만 → 링크 줌 → 클릭", group: "릴스04 템플릿", file: "motion22", state: S, alpha: true,
+  intro: "프로필 사진·아이디·소개·바이오 링크만 있는 카드가 뿅 나와서 잠깐 보이고, 링크 쪽으로 줌인되면서 커서가 링크를 클릭해요. 클릭하면 커서가 회색으로 눌려요.",
+  sections: [
+    { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키 (그림자 없음)"], ["none", "투명"]] }],
+        [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }],
+        [{ type: "select", key: "appear", label: "카드 등장", options: [["cut", "바로 (컷)"], ["pop", "톡 커지며"], ["up", "아래에서 올라옴"]] }, { type: "number", key: "a0", label: "등장 길이", min: 2, max: 30 }],
+        [{ type: "number", key: "cardY", label: "카드 위치 (위에서 px)", min: 0, max: 2000 }, { type: "bool", key: "showCursor", label: "커서 보이기" }]] },
+    { title: "① 프로필 내용", durKey: "1", hint: "프로필 사진은 동그랗게 잘려 들어가요.",
+      rows: [[{ type: "images", key: "img.avatar", label: "프로필 사진", max: 1 }],
+        [{ key: "name", label: "아이디" }, { type: "bool", key: "verified", label: "인증 배지" }],
+        [{ key: "line1", label: "이름 줄" }, { key: "line2", label: "소개 줄" }],
+        [{ key: "link", label: "바이오 링크" }]] },
+    { title: "② 전체 보여주기 → 링크 줌 → 클릭", durKey: "2",
+      rows: [[{ type: "number", key: "zoom", label: "줌 배율", min: 1, max: 2.5 }, { type: "number", key: "h0", label: "전체 보여주는 시간", min: 0, max: 90 }, { type: "bool", key: "zoomOut", label: "클릭 후 다시 줌아웃" }],
+        [{ type: "number", key: "d1", label: "줌인 길이", min: 2, max: 30 }, { type: "number", key: "d2", label: "클릭 전 멈춤", min: 0, max: 40 }, { type: "number", key: "d3", label: "줌아웃 길이", min: 4, max: 40 }]] },
+    { title: "③ 자막 + 끝 유지", durKey: "3",
+      rows: [[{ type: "bool", key: "showCap", label: "자막 보이기" }, { key: "capHi", label: "노란 글자" }, { key: "capRest", label: "흰 글자" }],
+        [{ type: "number", key: "d4", label: "끝 유지 (프레임)", min: 0, max: 240 }]] },
+    { title: "색", rows: [[{ type: "color", key: "colors.card", label: "카드" }, { type: "color", key: "colors.ring", label: "프로필 링" }, { type: "color", key: "colors.badge", label: "인증 배지" }],
+        [{ type: "color", key: "colors.linkBg", label: "링크 바탕" }, { type: "color", key: "colors.link", label: "링크 글자" }, { type: "color", key: "colors.capHi", label: "자막 강조" }]] },
+  ],
+  images: { "img.avatar": [{ file: "m18_av.jpg" }] },
+  durations: { 1: () => T().a, 2: () => T().zoE - T().a, 3: S => +S.d4 },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T();
+    if (S.keyMode !== "none") { ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H); }
+    const cy = +S.cardY, ap = t.a ? prog(f, 0, t.a) : 1;
+    const zIn = easeInOut(prog(f, t.zi, t.ze)), zOut = S.zoomOut ? easeInOut(prog(f, t.zo, t.zoE)) : 0, Z = 1 + (+S.zoom - 1) * zIn * (1 - zOut);
+    const pp = prog(f, t.pS, t.pE), press = pp > 0 && pp < 1 ? Math.sin(Math.PI * pp) : 0, AX = CX + L.link[0], AY = cy + L.link[1] + L.link[3] / 2;
+    ctx.save();
+    if (S.appear === "pop") { const s = lerp(.4, 1, back(ap)); ctx.globalAlpha = clamp(ap * 4); ctx.translate(W / 2, cy + CH / 2); ctx.scale(s, s); ctx.translate(-W / 2, -(cy + CH / 2)); }
+    else if (S.appear === "up") { ctx.globalAlpha = clamp(ap * 3); ctx.translate(0, lerp(H * .4, 0, back(ap))); }
+    if (S.keyMode === "solid") E.shadowed(() => { E.rr(CX, cy, CW, CH, 38); ctx.fillStyle = S.colors.card; ctx.fill(); }, 70, 24, "rgba(0,0,0,.14)");
+    else { E.rr(CX, cy, CW, CH, 38); ctx.fillStyle = S.colors.card; ctx.fill(); }
+    // 카드 틀은 그대로, 안쪽만 줌
+    ctx.save(); E.rr(CX, cy, CW, CH, 38); ctx.clip(); ctx.translate(AX, AY); ctx.scale(Z, Z); ctx.translate(-AX, -AY); ctx.translate(CX, cy);
+    const lk = content(press); ctx.restore();
+    // 커서: 아래 사진 쪽 → 링크 글자 위 (줌 따라감)
+    if (S.showCursor) {
+      const toS = (x, y) => [AX + (CX + x - AX) * Z, AY + (cy + y - AY) * Z];
+      const [tx, ty] = toS(lk.lx + 440, lk.ly + lk.lh * .62), [sx, sy] = toS(lk.lx + 470, lk.ly + 330);
+      const m = easeInOut(prog(f, t.zi, t.ze + 4)), a = clamp(prog(f, t.zi - 4, t.zi + 2)) * (S.zoomOut ? 1 - clamp(prog(f, t.zo + 2, t.zo + 8)) : 1);
+      cursor(lerp(sx, tx, m), lerp(sy, ty, m), 2.3, a, press);
+    }
+    ctx.restore();
+    if (S.showCap && (S.capHi || S.capRest)) {
+      const F = 52, y = cy + CH + 278; ctx.save(); ctx.globalAlpha = clamp(ap * 3); ctx.font = `700 ${F}px ${E.SANS}`; ctx.textBaseline = "middle";
+      const w1 = ctx.measureText(S.capHi).width, w2 = ctx.measureText(S.capRest).width, pad = 22, bw = w1 + w2 + pad * 2, bx = (W - bw) / 2;
+      E.rr(bx, y - F * .85, bw, F * 1.7, 10); ctx.fillStyle = E.hexA(S.colors.capBg, .9); ctx.fill();
+      ctx.fillStyle = S.colors.capHi; ctx.fillText(S.capHi, bx + pad, y + 2); ctx.fillStyle = S.colors.capText; ctx.fillText(S.capRest, bx + pad + w1, y + 2); ctx.restore();
+    }
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
