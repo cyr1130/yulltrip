@@ -13,7 +13,9 @@ const S = {
   view: "fit", zoom: 1, introZoom: 2.2, keepZoom: true, zoomOut: 24, startItem: 3, clickItem: 6, showCursor: true,
   menu: "", pick: false, pickItem: "1", pillR: 26,
   colors: { bar: "#1c1c1c", text: "#ececec", icon: "#ececec", sparkle: "#2f9bff", hover: "#ffffff", line: "#3a3a3a", pill: "#2a2a2a", pillText: "#ececec" },
-  d1: 16, d2: 56, d3: 30, d4: 44, dP: 72,
+  d1: 16, d2: 56, d3: 30, d4: 44, dP: 40,
+  // ④ 결과 이미지로 바뀜
+  swap: true, pvHold: 16, dSwap: 24, swapMode: "scan", pvClose: true, scanColor: "#2f9bff",
   // ③ 미리보기 팝업
   pvTitle: "모션 캡처", pvDesc: "동영상에서 캐릭터 움직임과 공간 깊이 정보를 추출해 생성에 사용할 수 있는 정제된 모션 참조를 만듭니다.", pvW: 745, pvImgH: 408,
   pvColors: { panel: "#262626", title: "#f2f2f2", desc: "#a9a9a9" }, keepCursor: true,
@@ -27,15 +29,16 @@ const S = {
   thinking: "생각 중...", typeSpeed: 3,
   flow: "I'll start by loading the video reverse analysis skill, then run a detailed breakdown of the provided video clip to extract its storyboard, shot composition, and creative parameters.\n> 스킬 사용: 동영상을 프롬프트로\nNow I'll run the video reverse analysis tool on the provided video clip, sampling frames at 2fps to capture all shot changes and movement details.\n> 동영상 분석\n# Video Reverse Analysis Complete\nThis is a 27.56s darkly humorous fairy-tale parody short, reimagining Cinderella as a gangster heist character with absurd, contrasting comedy.\n[표]",
   placeholder: "아이디어나 스크립트로 시작하세요. @ 기호를 사용하여 요소를 멘션하거나 \"/\"를 입력하여 스킬을 사용하세요.",
-  model: "Dola Seed 2.0 Lite", img: { thumb: [], card: [], preview: [] },
+  model: "Dola Seed 2.0 Lite", img: { thumb: [], card: [], preview: [], after: [] },
   chatColors: { panel: "#1b1b1b", bubble: "#2a2a2a", input: "#222222", text: "#ececec", sub: "#bdbdbd", spin: "#2f9bff" },
   d5: 340,
 };
 const T = () => {
   const z = +S.d0, a = z + +S.d1, b = +S.d2, c = +S.d3, s4 = a + b + c, click2 = s4 + Math.round(+S.d4 * .62);
   const chat = S.pick ? click2 + 8 : s4 + 2;
-  const total = s4 + +S.dP;
-  return { z, clk0: Math.max(8, Math.round(z * .62)), s2: a, s3: a + b, s4, click2, chat, total };
+  const sw0 = s4 + +S.pvHold, swS = sw0 + (S.pvClose ? 4 : 0), swE = swS + (S.swap ? +S.dSwap : 0);
+  const total = (S.swap ? swE : sw0) + +S.dP;
+  return { z, clk0: Math.max(8, Math.round(z * .62)), s2: a, s3: a + b, s4, click2, chat, sw0, swS, swE, total };
 };
 
 // 드리미나 동영상 툴바 아이콘 (24 그리드)
@@ -213,8 +216,9 @@ function chat(f, s) {
 }
 
 // ---------- ⓪ 이미지(동영상) 카드 ----------
+let SWP = 0;
 function cardSize() {
-  const im = U.img(S, "img.card"), r = im ? im.naturalWidth / im.naturalHeight : 4 / 3;
+  const im = U.img(S, "img.card"), af = U.img(S, "img.after"), src = im || af, r = src ? (src.naturalWidth || src.videoWidth) / (src.naturalHeight || src.videoHeight) : 4 / 3;
   const cw = Math.min(+S.cardW || 1000, (+S.cardMaxH || 1100) * r); return { im, cw, ch: cw / r };
 }
 function playIcon(x, y, s, col, playing) {
@@ -234,6 +238,16 @@ function card(x, y, cw, ch, im, appear, hover, sel, f) {
   }
   U.shadow(S, () => { E.rr(x, y, cw, ch, R0); ctx.fillStyle = cc.empty; ctx.fill(); }, 40, 14, "rgba(0,0,0,.5)");
   if (im) U.photo(im, x, y, cw, ch, R0); else { E.rr(x, y, cw, ch, R0); const g = ctx.createLinearGradient(x, y, x + cw, y + ch); g.addColorStop(0, "#3a3a3a"); g.addColorStop(1, cc.empty); ctx.fillStyle = g; ctx.fill(); }
+  if (SWP > 0) {
+    const af = U.img(S, "img.after"); ctx.save(); E.rr(x, y, cw, ch, R0); ctx.clip();
+    if (S.swapMode === "fade") { ctx.globalAlpha *= SWP; U.photo(af, x, y, cw, ch, 0, "#111"); }
+    else {
+      const ly = y + ch * SWP; ctx.save(); ctx.beginPath(); ctx.rect(x, y, cw, ly - y); ctx.clip(); U.photo(af, x, y, cw, ch, 0, "#111"); ctx.restore();
+      if (SWP < 1) { const g = ctx.createLinearGradient(0, ly - 70, 0, ly + 6); g.addColorStop(0, E.hexA(S.scanColor, 0)); g.addColorStop(1, E.hexA(S.scanColor, .45)); ctx.fillStyle = g; ctx.fillRect(x, ly - 70, cw, 76);
+        ctx.shadowColor = S.scanColor; ctx.shadowBlur = 24; ctx.fillStyle = "#e9f5ff"; ctx.fillRect(x, ly - 2, cw, 4); }
+    }
+    ctx.restore();
+  }
   if (hover > 0 && sel < 1) { E.rr(x, y, cw, ch, R0); ctx.fillStyle = `rgba(255,255,255,${.06 * hover * (1 - sel)})`; ctx.fill(); }
   // 플레이어 줄
   if (S.playerBar) {
@@ -260,7 +274,7 @@ function card(x, y, cw, ch, im, appear, hover, sel, f) {
 
 E.start({
   title: "모션 19 · 이미지 클릭 → 툴바 → 모션 캡처 미리보기", group: "릴스04 템플릿", file: "motion19", state: S, alpha: true,
-  intro: "캔버스의 동영상 카드를 클릭하면 위에 편집 툴바가 떠오르고, 마우스가 버튼을 훑어가다 '모션 캡처'를 눌러요. 그러면 버튼 아래로 미리보기 영상·제목·설명이 담긴 안내 카드가 톡 튀어나와요.",
+  intro: "캔버스의 동영상 카드를 클릭하면 위에 편집 툴바가 떠오르고, 마우스가 버튼을 훑어가다 '모션 캡처'를 눌러요. 그러면 버튼 아래로 미리보기 영상·제목·설명이 담긴 안내 카드가 톡 튀어나와요. 잠시 뒤 안내 카드가 닫히고 동영상 카드가 결과 이미지로 스캔하듯 바뀌어요.",
   sections: [
     { title: "공통", rows: [...U.bgRows,
         [{ type: "select", key: "view", label: "보기 방식", options: [["pan", "따라가며 보기 (크게)"], ["fit", "한 줄 전체 (작게)"]] }, { type: "number", key: "zoom", label: "크기 배율", min: .3, max: 2 }]] },
@@ -282,13 +296,18 @@ E.start({
       rows: [[{ type: "images", key: "img.preview", label: "미리보기 영상 / 이미지", max: 1, video: true }],
         [{ key: "pvTitle", label: "제목" }], [{ type: "textarea", key: "pvDesc", label: "설명" }],
         [{ type: "number", key: "pvW", label: "카드 너비", min: 400, max: 1200 }, { type: "number", key: "pvImgH", label: "미리보기 높이", min: 200, max: 900 }],
-        [{ type: "number", key: "d3", label: "클릭 → 카드 등장 (프레임)", min: 6, max: 90 }, { type: "number", key: "dP", label: "끝 유지 (프레임)", min: 0, max: 300 }],
+        [{ type: "number", key: "d3", label: "클릭 → 카드 등장 (프레임)", min: 6, max: 90 }],
         [{ type: "bool", key: "keepCursor", label: "커서 남겨두기" }],
         [{ type: "sub", label: "색상" }], [{ type: "color", key: "colors.bar", label: "툴바" }, { type: "color", key: "colors.text", label: "글자" }, { type: "color", key: "colors.sparkle", label: "파란 별" }],
         [{ type: "color", key: "pvColors.panel", label: "안내 카드" }, { type: "color", key: "pvColors.title", label: "제목" }, { type: "color", key: "pvColors.desc", label: "설명" }]] },
+    { title: "④ 결과 이미지로 바뀜", durKey: "4", hint: "안내 카드가 잠깐 보인 뒤 닫히고, 동영상 카드가 이 이미지로 바뀌어요. 카드 이미지를 비워두면 카드 비율이 이 이미지 비율을 따라가요.",
+      rows: [[{ type: "bool", key: "swap", label: "결과 이미지로 바꾸기" }, { type: "select", key: "swapMode", label: "바뀌는 방식", options: [["scan", "위→아래 스캔"], ["fade", "스르륵"]] }],
+        [{ type: "images", key: "img.after", label: "결과 이미지 / 영상", max: 1, video: true }],
+        [{ type: "number", key: "pvHold", label: "안내 카드 보여주는 시간", min: 0, max: 120 }, { type: "bool", key: "pvClose", label: "안내 카드 닫기" }],
+        [{ type: "number", key: "dSwap", label: "바뀌는 길이", min: 4, max: 90 }, { type: "color", key: "scanColor", label: "스캔 빛 색" }, { type: "number", key: "dP", label: "끝 유지 (프레임)", min: 0, max: 300 }]] },
   ],
-  images: { "img.thumb": [], "img.card": [], "img.preview": [{ file: "m19_prev.jpg" }] },
-  durations: { 0: S => +S.d0, 1: S => +S.d1, 2: S => +S.d2, 3: S => +S.d3 + +S.dP },
+  images: { "img.thumb": [], "img.card": [], "img.preview": [{ file: "m19_prev.jpg" }], "img.after": [{ file: "m19_after.jpg" }] },
+  durations: { 0: S => +S.d0, 1: S => +S.d1, 2: S => +S.d2, 3: S => +S.d3 + +S.pvHold, 4: S => (S.swap ? (S.pvClose ? 4 : 0) + +S.dSwap : 0) + +S.dP },
   length: () => T().total,
   render(f) {
     ctx = E.ctx; const t = T(); U.bg(S); const c = S.colors;
@@ -331,6 +350,7 @@ E.start({
     let sx2 = sx; if (width * K > W - 80) sx2 = lerp(sx, clamp(sx, W - 40 - (width - Fx) * K, 40 + Fx * K), zf);
     ctx.save(); ctx.translate(sx2, sy); ctx.scale(K, K); ctx.translate(-Fx, -Fy);
     const hov0 = clamp(1 - Math.hypot(curX - cpx, curY - cpy) / 300) * (1 - m0);
+    SWP = S.swap ? (S.swapMode === "fade" ? easeInOut(prog(f, t.swS, t.swE)) : easeInOut(prog(f, t.swS, t.swE))) : 0;
     card(cx0, cy0, cw, ch, im, ca, hov0, sel, f);
     U.ripple(cpx, cpy, prog(f, clk0, clk0 + 16), "#ffffff", 90);
     ctx.save(); ctx.globalAlpha = pa; ctx.translate(width / 2, BH); ctx.scale(lerp(.92, 1, p), lerp(.92, 1, p)); ctx.translate(-width / 2, -BH + lerp(30, 0, clamp(p)));
@@ -364,13 +384,13 @@ E.start({
         const pw = +S.pvW, ih = +S.pvImgH, pad = 11, pc = S.pvColors, px = cen(b) - pw / 2, py = BH + 14;
         ctx.font = `400 ${31}px ${E.SANS}`; const dl = []; String(S.pvDesc).split("\n").forEach(par => { let ln = ""; for (const w of par.split(" ")) { const tst = ln ? ln + " " + w : w; if (ctx.measureText(tst).width > pw - 64 && ln) { dl.push(ln); ln = w; } else ln = tst; } dl.push(ln); });
         const ph = pad + ih + 34 + 52 + dl.length * 50 + 34;
-        ctx.save(); ctx.globalAlpha *= pal; const sc = lerp(.9, 1, ps); ctx.translate(cen(b), py); ctx.scale(sc, sc); ctx.translate(-cen(b), -py - lerp(-18, 0, clamp(ps)));
+        const pcl = S.pvClose ? easeIn(prog(f, t.sw0, t.sw0 + 8)) : 0; if (pcl >= 1) { /* 닫힘 */ } else { ctx.save(); ctx.globalAlpha *= pal * (1 - pcl); const sc = lerp(.9, 1, ps) * (1 - .06 * pcl); ctx.translate(cen(b), py); ctx.scale(sc, sc); ctx.translate(-cen(b), -py - lerp(-18, 0, clamp(ps)));
         U.shadow(S, () => { E.rr(px, py, pw, ph, 34); ctx.fillStyle = pc.panel; ctx.fill(); }, 60, 20, "rgba(0,0,0,.55)");
         E.rr(px, py, pw, ph, 34); ctx.fillStyle = pc.panel; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 2; ctx.stroke();
         U.photo(U.img(S, "img.preview"), px + pad, py + pad, pw - pad * 2, ih, 26, "#3a3a3a");
         ctx.textBaseline = "middle"; ctx.fillStyle = pc.title; ctx.font = `600 38px ${E.SANS}`; ctx.fillText(S.pvTitle, px + 32, py + pad + ih + 34 + 22);
         ctx.fillStyle = pc.desc; ctx.font = `400 31px ${E.SANS}`; dl.forEach((l, i) => ctx.fillText(l, px + 32, py + pad + ih + 34 + 52 + 26 + i * 50));
-        ctx.restore();
+        ctx.restore(); }
       }
     }
     if (P && S.pick) U.ripple(tx, ty, prog(f, click2, click2 + 16), "#ffffff", 80);
