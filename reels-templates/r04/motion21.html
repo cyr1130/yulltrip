@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 21</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const S = {
+  keyMode: "solid", bg: "#16181a", keyBg: "#00ff00", glow: true, offsetY: 0,
+  brand: "Dreamina AI  ×  CapCut", title1: "Dreamina ", title2: "Black Friday", sub: "Seedance 2.0 특가 혜택이 도착했어요.",
+  c1Style: "warm", c1Title: "Black Friday 특가", c1Pre: "$", c1Num: "5", c1Suf: "", c1Label: "Seedance 2.0 전 라인업", c1Foot: "7일 무제한",
+  c2Style: "blue", c2Title: "CapCut Pro 회원", c2Pre: "", c2Num: "10", c2Suf: "회", c2Label: "Seedance 2.0 영상 생성 무료", c2Foot: "추가 결제 없이 최대 10회",
+  cardW: 600, cardH: 860, gap: 56, dim: .62, gray: true, roll: true, spins: 2,
+  showBtn: false, btn: "지금 혜택 받기", showCursor: true,
+  img: { cards: [] },
+  colors: { num: "#ff6a00", cardText: "#111111", lit: "#7fe3ef", btn: "#f1f1f1", btnText: "#111111", titleA: "#7fe3ef", titleB: "#f5f0c6" },
+  d0: 16, d1: 12, d2: 14, d3: 14, d4: 30, d5: 34, d6: 40,
+};
+// 타이밍: 제목 → 카드 2장 톡(딤 상태) → 멈춤 → 왼쪽 카드 밝아짐(숫자 도르륵) → 오른쪽 카드 밝아짐 → (버튼 클릭) → 유지
+const T = () => {
+  const c0 = +S.d0, pop = +S.d1, L1 = c0 + 5 + pop + +S.d2, L2 = L1 + +S.d5, lit = +S.d3, roll = +S.d4, done = L2 + Math.max(lit, roll);
+  const mv = done + 8, clk = mv + 18, end = S.showBtn ? clk + 10 : done;
+  return { c0, pop, L1, L2, lit, roll, done, mv, clk, total: end + +S.d6 };
+};
+const geo = () => { const w = +S.cardW, h = +S.cardH, g = +S.gap, y = (H - h) / 2 + 150 + (+S.offsetY || 0); return { w, h, y, xs: [W / 2 - g / 2 - w, W / 2 + g / 2] }; };
+
+function cardBg(i, style, x, y, w, h, f) {
+  const im = ((S.img && S.img.cards) || [])[i], R = 34;
+  ctx.save(); E.rr(x, y, w, h, R); ctx.clip();
+  if (im && im.img) { U.photo(im.img, x, y, w, h, 0); ctx.restore(); return; }
+  const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, "#2fb8f2"); g.addColorStop(.55, "#6fd6f2"); g.addColorStop(1, "#b9ecf6"); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const dr = Math.sin(f * .03 + i) * .04;
+  const blob = (u, v, r, col) => { const rg = ctx.createRadialGradient(x + w * (u + dr), y + h * v, 0, x + w * (u + dr), y + h * v, w * r); rg.addColorStop(0, col); rg.addColorStop(1, col.replace(/[\d.]+\)$/, "0)")); ctx.fillStyle = rg; ctx.fillRect(x, y, w, h); };
+  blob(.75, .15, .55, "rgba(255,255,255,.55)"); blob(.25, .5, .5, "rgba(120,235,250,.7)"); blob(.65, .62, .45, "rgba(255,255,255,.45)");
+  if (style === "warm") { blob(.62, .76, .55, "rgba(255,206,58,.95)"); blob(.85, .88, .45, "rgba(255,110,30,.95)"); blob(.45, .98, .42, "rgba(255,70,90,.85)"); blob(1, 1, .38, "rgba(90,90,255,.85)"); blob(.15, .9, .3, "rgba(255,255,255,.4)"); }
+  else { blob(.05, .75, .38, "rgba(255,170,150,.55)"); blob(.45, .97, .5, "rgba(120,170,255,.6)"); blob(.95, .95, .45, "rgba(235,250,255,.7)"); }
+  ctx.restore();
+}
+// 숫자 도르륵 (자리마다 따로 굴러 멈춤, 숫자 줄 밖은 잘림)
+function odo(str, x, cy, F, p) {
+  ctx.save(); ctx.font = `500 ${F}px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.fillStyle = S.colors.num;
+  const cw = ctx.measureText("0").width, chars = [...String(str)], digs = chars.filter(c => /\d/.test(c)).length, rowH = F; let di = 0;
+  ctx.beginPath(); ctx.rect(0, cy - F * .52, W, F * .98); ctx.clip();
+  for (const c of chars) {
+    if (!/\d/.test(c)) { ctx.fillText(c, x, cy); x += ctx.measureText(c).width; continue; }
+    const order = di++, spins = Math.max(0, Math.round(+S.spins)) + (digs - 1 - order), stg = digs > 1 ? order * .12 : 0;
+    const pp = clamp((p - stg) / (1 - stg)), e = 1 - Math.pow(1 - pp, 3), pos = e * (+c + 10 * spins), base = Math.floor(pos), fr = pos - base;
+    for (let k = -1; k <= 1; k++) {
+      const n = ((base + k) % 10 + 10) % 10, off = (k - fr) * rowH, d = Math.abs(off) / rowH; if (d >= .8) continue;
+      ctx.save(); ctx.globalAlpha *= clamp(1 - d * 1.4); const w = ctx.measureText(String(n)).width; ctx.fillText(String(n), x + (cw - w) / 2, cy - off); ctx.restore();
+    }
+    x += cw;
+  }
+  ctx.restore(); return x;
+}
+function lines(txt, x, y, lh, font, col) { ctx.font = font; ctx.fillStyle = col; ctx.textBaseline = "middle"; String(txt).split("\n").forEach((l, i) => ctx.fillText(l, x, y + i * lh)); }
+function cardBody(i, cd, x, y, w, h, f, rp) {
+  cardBg(i, cd.style, x, y, w, h, f);
+  ctx.save(); E.rr(x, y, w, h, 34); ctx.clip(); const P = 44, c = S.colors;
+  lines(cd.title, x + P, y + 78, 56, `700 46px ${E.SANS}`, c.cardText);
+  const NF = 190, ny = y + h * .45; let nx = x + P - 6;
+  if (cd.pre) { ctx.font = `500 ${NF * .62}px ${E.SANS}`; ctx.fillStyle = c.num; ctx.textBaseline = "middle"; ctx.fillText(cd.pre, nx, ny + NF * .04); nx += ctx.measureText(cd.pre).width + 6; }
+  nx = odo(cd.num, nx, ny, NF, rp);
+  if (cd.suf) { ctx.font = `500 ${NF * .4}px ${E.SANS}`; ctx.fillStyle = c.num; ctx.textBaseline = "middle"; ctx.fillText(cd.suf, nx + 10, ny + NF * .14); }
+  lines(cd.label, x + P, ny + NF * .62, 44, `500 36px ${E.SANS}`, "#1d1d1d");
+  lines(cd.foot, x + P, y + h - 70 - (String(cd.foot).split("\n").length - 1) * 50, 50, `700 42px ${E.SANS}`, "#1d1d1d");
+  ctx.restore();
+}
+
+E.start({
+  title: "모션 21 · 혜택 카드 2장 딤 → 하나씩 밝아짐", group: "릴스04 템플릿", file: "motion21", state: S, alpha: true,
+  intro: "제목이 떠오르고 가운데에 혜택 카드 2장이 뿅 튀어나와요. 처음엔 둘 다 어둡게(딤) 있다가, 왼쪽부터 하나씩 색이 살아나며 밝아지고 숫자가 도르륵 올라가요.",
+  sections: [
+    { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키"], ["none", "투명"]] }],
+        [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }, { type: "bool", key: "glow", label: "위쪽 은은한 빛" }],
+        [{ type: "number", key: "offsetY", label: "전체 위아래 위치", min: -800, max: 800 }, { type: "number", key: "cardW", label: "카드 너비", min: 300, max: 700 }, { type: "number", key: "cardH", label: "카드 높이", min: 400, max: 1400 }, { type: "number", key: "gap", label: "카드 사이", min: 0, max: 200 }]] },
+    { title: "① 제목 등장", durKey: "1",
+      rows: [[{ key: "brand", label: "로고 줄" }], [{ key: "title1", label: "제목 (흰 글자)" }, { key: "title2", label: "제목 (그라데이션)" }], [{ key: "sub", label: "부제" }],
+        [{ type: "number", key: "d0", label: "길이 (프레임)", min: 4, max: 60 }, { type: "color", key: "colors.titleA", label: "그라데이션 시작" }, { type: "color", key: "colors.titleB", label: "그라데이션 끝" }]] },
+    { title: "② 카드 2장 뿅 (딤 상태)", durKey: "2", hint: "숫자 앞 글자($)·뒤 글자(회)는 비워도 돼요. 카드 배경 이미지를 넣으면 그라데이션 대신 써요 (왼쪽부터).",
+      rows: [[{ type: "select", key: "c1Style", label: "왼쪽 카드 색", options: [["warm", "하늘 + 노랑·주황"], ["blue", "하늘색"]] }, { key: "c1Title", label: "왼쪽 제목" }],
+        [{ key: "c1Pre", label: "숫자 앞" }, { key: "c1Num", label: "숫자" }, { key: "c1Suf", label: "숫자 뒤" }],
+        [{ key: "c1Label", label: "숫자 아래" }, { key: "c1Foot", label: "맨 아래 (굵게)" }],
+        [{ type: "select", key: "c2Style", label: "오른쪽 카드 색", options: [["blue", "하늘색"], ["warm", "하늘 + 노랑·주황"]] }, { key: "c2Title", label: "오른쪽 제목" }],
+        [{ key: "c2Pre", label: "숫자 앞" }, { key: "c2Num", label: "숫자" }, { key: "c2Suf", label: "숫자 뒤" }],
+        [{ key: "c2Label", label: "숫자 아래" }, { key: "c2Foot", label: "맨 아래 (굵게)" }],
+        [{ type: "images", key: "img.cards", label: "카드 배경 (최대 2장, 비우면 그라데이션)", max: 2 }],
+        [{ type: "number", key: "d1", label: "뿅 길이", min: 4, max: 40 }, { type: "number", key: "d2", label: "딤 상태로 멈춤", min: 0, max: 90 }],
+        [{ type: "number", key: "dim", label: "딤 진하기 (0~1)", min: 0, max: 1 }, { type: "bool", key: "gray", label: "딤일 때 흑백" }]] },
+    { title: "③ 하나씩 밝아짐 + 숫자 도르륵", durKey: "3",
+      rows: [[{ type: "number", key: "d3", label: "밝아지는 길이", min: 4, max: 60 }, { type: "number", key: "d5", label: "다음 카드까지", min: 0, max: 120 }],
+        [{ type: "bool", key: "roll", label: "밝아질 때 숫자 도르륵" }, { type: "number", key: "d4", label: "도르륵 길이", min: 8, max: 120 }, { type: "number", key: "spins", label: "도는 횟수", min: 0, max: 6 }],
+        [{ type: "color", key: "colors.num", label: "숫자 색" }, { type: "color", key: "colors.lit", label: "밝아질 때 빛 색" }]] },
+    { title: "④ 버튼 (선택) + 끝 유지", durKey: "4",
+      rows: [[{ type: "bool", key: "showBtn", label: "아래 버튼 + 클릭" }, { key: "btn", label: "버튼 글자" }, { type: "bool", key: "showCursor", label: "커서" }],
+        [{ type: "number", key: "d6", label: "끝 유지 (프레임)", min: 0, max: 240 }]] },
+  ],
+  images: { "img.cards": [] },
+  durations: { 1: () => T().c0, 2: () => T().L1 - T().c0, 3: () => T().done - T().L1, 4: () => T().total - T().done },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T(), c = S.colors, G = geo();
+    if (S.keyMode !== "none") {
+      ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H);
+      if (S.glow && S.keyMode === "solid") { const gy = G.y - 420, rg = ctx.createRadialGradient(W / 2, gy, 0, W / 2, gy, 1100); rg.addColorStop(0, "rgba(130,135,125,.38)"); rg.addColorStop(1, "rgba(130,135,125,0)"); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 26; i++) { const px = ((i * 397) % 1000) / 1000 * W, py = G.y - 700 + ((i * 613) % 1000) / 1000 * 1000; ctx.fillStyle = `rgba(255,255,255,${.12 + .2 * Math.abs(Math.sin(f * .05 + i))})`; ctx.fillRect(px, py, 2.5, 2.5); } }
+    }
+    const fin = d => { const p = easeOut(prog(f, d, d + 10)); return { a: p, dy: (1 - p) * 40 }; };
+    let q = fin(0); ctx.save(); ctx.globalAlpha = q.a; ctx.translate(0, q.dy); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `italic 600 36px ${E.SANS}`; ctx.fillStyle = "#f1f1f1"; ctx.fillText(S.brand, W / 2, G.y - 330); ctx.restore();
+    q = fin(3); ctx.save(); ctx.globalAlpha = q.a; ctx.translate(0, q.dy); ctx.textBaseline = "middle";
+    const tf = sz => `italic 400 ${sz}px "Didot", "Bodoni 72", "Times New Roman", serif`; let TS = 100; ctx.font = tf(TS);
+    const tw0 = ctx.measureText(S.title1 + S.title2).width; if (tw0 > W - 120) { TS *= (W - 120) / tw0; ctx.font = tf(TS); }
+    const w1 = ctx.measureText(S.title1).width, w2 = ctx.measureText(S.title2).width, tx = W / 2 - (w1 + w2) / 2;
+    ctx.fillStyle = "#fff"; ctx.fillText(S.title1, tx, G.y - 220);
+    const gg = ctx.createLinearGradient(tx + w1, 0, tx + w1 + w2, 0); gg.addColorStop(0, c.titleA); gg.addColorStop(1, c.titleB); ctx.fillStyle = gg; ctx.fillText(S.title2, tx + w1, G.y - 220); ctx.restore();
+    q = fin(6); ctx.save(); ctx.globalAlpha = q.a; ctx.translate(0, q.dy); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `400 38px ${E.SANS}`; ctx.fillStyle = "#e9e9e9"; ctx.fillText(S.sub, W / 2, G.y - 115); ctx.restore();
+    // 카드 2장
+    const cards = [
+      { style: S.c1Style, title: S.c1Title, pre: S.c1Pre, num: S.c1Num, suf: S.c1Suf, label: S.c1Label, foot: S.c1Foot, L: t.L1 },
+      { style: S.c2Style, title: S.c2Title, pre: S.c2Pre, num: S.c2Num, suf: S.c2Suf, label: S.c2Label, foot: S.c2Foot, L: t.L2 },
+    ];
+    cards.forEach((cd, i) => {
+      const s0 = t.c0 + i * 5, p = prog(f, s0, s0 + t.pop); if (f < s0) return;
+      const x = G.xs[i], y = G.y, w = G.w, h = G.h, lp = easeInOut(prog(f, cd.L, cd.L + t.lit)), bump = back(prog(f, cd.L, cd.L + t.lit + 4));
+      const rp = S.roll ? prog(f, cd.L, cd.L + t.roll) : 1, s = lerp(.5, 1, back(p)) * (1 + .035 * bump);
+      ctx.save(); ctx.globalAlpha = clamp(p * 3); ctx.translate(x + w / 2, y + h / 2); ctx.scale(s, s); ctx.translate(-(x + w / 2), -(y + h / 2));
+      // 밝아질 때 바깥 빛
+      if (lp > 0 && S.keyMode !== "green") { ctx.save(); ctx.shadowColor = E.hexA(c.lit, .75 * lp); ctx.shadowBlur = 90 * lp; E.rr(x, y, w, h, 34); ctx.fillStyle = "#4cc4ef"; ctx.fill(); ctx.restore(); }
+      else if (S.keyMode === "solid") E.shadowed(() => { E.rr(x, y, w, h, 34); ctx.fillStyle = "#333"; ctx.fill(); }, 50, 18, "rgba(0,0,0,.35)");
+      cardBody(i, cd, x, y, w, h, f, rp);
+      // 딤: 흑백 + 어둡게 (밝아지면 걷힘)
+      const dk = 1 - lp;
+      if (dk > 0) {
+        if (S.gray) { ctx.save(); ctx.globalAlpha *= dk; ctx.filter = "grayscale(1)"; cardBody(i, cd, x, y, w, h, f, rp); ctx.restore(); ctx.filter = "none"; }
+        ctx.save(); E.rr(x, y, w, h, 34); ctx.fillStyle = `rgba(0,0,0,${clamp(+S.dim) * dk})`; ctx.fill(); ctx.restore();
+      }
+      // 밝아지는 순간 빛이 대각선으로 훑고 지나감
+      const sw = prog(f, cd.L, cd.L + t.lit + 6);
+      if (sw > 0 && sw < 1) { ctx.save(); E.rr(x, y, w, h, 34); ctx.clip(); const sx = x - w + (w * 2.4) * easeInOut(sw);
+        const g = ctx.createLinearGradient(sx - 160, y, sx + 160, y + h * .3); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "rgba(255,255,255,.55)"); g.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = g; ctx.fillRect(x, y, w, h); ctx.restore(); }
+      E.rr(x, y, w, h, 34); ctx.strokeStyle = `rgba(255,255,255,${.18 + .5 * lp})`; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.restore();
+    });
+    // 버튼 (선택)
+    if (S.showBtn) {
+      const bp = easeOut(prog(f, t.done - 6, t.done + 8)), bw = 560, bh = 140, bx = (W - bw) / 2, by = G.y + G.h + 110;
+      const pp = prog(f, t.clk, t.clk + 8), press = pp > 0 && pp < 1 ? Math.sin(Math.PI * pp) : 0, hov = easeOut(prog(f, t.mv + 10, t.clk));
+      if (bp > 0) { ctx.save(); ctx.globalAlpha = bp; const s = (1 + .03 * hov) * (1 - .05 * press); ctx.translate(bx + bw / 2, by + bh / 2); ctx.scale(s, s); ctx.translate(-(bx + bw / 2), -(by + bh / 2));
+        if (hov > 0) { ctx.save(); ctx.shadowColor = "rgba(255,255,255,.5)"; ctx.shadowBlur = 40 * hov; E.rr(bx, by, bw, bh, bh / 2); ctx.fillStyle = c.btn; ctx.fill(); ctx.restore(); }
+        E.rr(bx, by, bw, bh, bh / 2); ctx.fillStyle = c.btn; ctx.fill(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `600 46px ${E.SANS}`; ctx.fillStyle = c.btnText; ctx.fillText(S.btn, W / 2, by + bh / 2 + 2); ctx.restore(); }
+      U.ripple(bx + bw * .62, by + bh * .6, prog(f, t.clk + 2, t.clk + 20), "#ffffff", 160);
+      if (S.showCursor && f >= t.done) { const m = easeInOut(prog(f, t.mv, t.mv + 18)); U.arrow(lerp(W * .82, bx + bw * .62, m), lerp(H * .9, by + bh * .6, m), 2.6, easeOut(prog(f, t.done, t.mv + 4)), press, S.keyMode === "green"); }
+    }
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
