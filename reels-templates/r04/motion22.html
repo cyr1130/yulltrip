@@ -21,7 +21,7 @@ const CX = 69, CW = 1302, CH = 520;
 const T = () => { const a = S.appear === "cut" ? 0 : +S.a0, zi = a + +S.h0, ze = zi + +S.d1, pS = ze + +S.d2, pE = pS + 6, zo = pE + 2, zoE = zo + (S.zoomOut ? +S.d3 : 0); return { a, zi, ze, pS, pE, zo, zoE, total: zoE + +S.d4 }; };
 
 // 카드 안쪽 내용 (카드 좌상단 = 0,0)
-const L = { av: [161, 175, 118], name: [323, 121], l1: [323, 196], l2: [323, 256], link: [55, 353, 883, 108], grid: [55, 513, 1192, 836] };
+const L = { av: [161, 175, 118], name: [323, 121], l1: [323, 196], l2: [323, 256], link: [55, 353, 1192, 108], grid: [55, 513, 1192, 836] };
 function verified(x, y, r, col) {
   ctx.save(); ctx.beginPath();
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? r * .86 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
