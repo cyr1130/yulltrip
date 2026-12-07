@@ -31,23 +31,26 @@ HappyHorse 1.1 ✦ | 부드러운 모션, 이미지 충실도, 네이티브 오�
 Wan 3.0 Prime ✦ | 풍부한 디테일, 자연스러운 움직임
 Wan 3.0 ✦ | 사실적인 모션, 동기화된 오디오`;
 
+const IC_NAMES = MODELS.split("\n").map(l => l.split("|")[0].replace("✦", "").trim()).filter(Boolean);
+const IC_ROWS = []; for (let j = 0; j < IC_NAMES.length; j += 2) IC_ROWS.push(IC_NAMES.slice(j, j + 2).map((nm, q) => ({ type: "images", key: "img.r" + (j + q + 1), label: (j + q + 1) + ". " + nm, max: 1 })));
 const S = {
   keyMode: "solid", bg: "#0c0c0e", keyBg: "#00ff00", appear: "pop",
   mode: "box", models: MODELS, selFrom: 2, selTo: 3, reverse: true, startAt: "top", moveCheck: true,
   search: "모델 검색", subPre: "생성에 이용할 모델: ",
-  img: { sel: [] }, icFit: "fill",
+  img: {}, icFit: "fill",
   y: 653, boxW: 10, boxGlow: true,
   colors: { pop: "#232326", row: "#323236", hover: "#2b2b2f", iconBg: "#2e2e32", name: "#f3f3f5", desc: "#8e8e94", spark: "#3b8cff", box: "#2ecbff" },
   a0: 10, h1: 8, dS: 44, d2: 12, d4: 30,
 };
+IC_NAMES.forEach((_, j) => { S.img["r" + (j + 1)] = []; });
 const K = 3.4, PX = 95, PW = 1250, u = v => v * K;
 const ROW = u(57), LIST_TOP = u(74), VIS = 5, LIST_H = ROW * VIS, PH = LIST_TOP + LIST_H + u(8);
 
 function models() {
-  return String(S.models).split("\n").map(s => s.trim()).filter(Boolean).map(line => {
+  return String(S.models).split("\n").map(s => s.trim()).filter(Boolean).map((line, j) => {
     const [a, ...rest] = line.split("|"); let name = a.trim(); const spark = name.includes("✦"); name = name.replace("✦", "").trim();
     const n = name.toLowerCase(), icon = n.startsWith("dreamina") ? "d" : n.startsWith("gemini") || n.startsWith("veo") ? "g" : n.startsWith("grok") ? "grok" : n.startsWith("ltx") ? "ltx" : n.startsWith("pixverse") ? "pix" : n.startsWith("luma") ? "luma" : n.startsWith("happy") ? "horse" : n.startsWith("wan") ? "wan" : "dot";
-    return { name, desc: rest.join("|").trim(), spark, icon, short: name.replace(/^Dreamina\s+/i, "") };
+    return { k: j + 1, name, desc: rest.join("|").trim(), spark, icon, short: name.replace(/^Dreamina\s+/i, "") };
   });
 }
 const T = () => {
@@ -124,7 +127,7 @@ function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressR
     if (bgA > 0) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = bgA; ctx.fillStyle = c.row; ctx.fill(); ctx.restore(); }
     if (i === pressRow.i && pressRow.p > 0) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = pressRow.p * .07; ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore(); }
     E.rr(PX + u(14), ry + u(12), u(33), u(33), u(8)); ctx.fillStyle = c.iconBg; ctx.fill();
-    const icImg = i === selNew ? U.img(S, "img.sel") : null;
+    const icImg = U.img(S, "img.r" + m.k);
     if (icImg) { const pad = S.icFit === "pad" ? u(5) : 0; ctx.save(); E.rr(PX + u(14), ry + u(12), u(33), u(33), u(8)); ctx.clip(); const bw = u(33) - pad * 2, iw0 = icImg.naturalWidth || icImg.width, ih0 = icImg.naturalHeight || icImg.height, k = (pad ? Math.min : Math.max)(bw / iw0, bw / ih0); ctx.drawImage(icImg, PX + u(30.5) - iw0 * k / 2, ry + u(28.5) - ih0 * k / 2, iw0 * k, ih0 * k); ctx.restore(); }
     else icon(m.icon, PX + u(30.5), ry + u(28.5), u(33));
     ctx.font = `600 ${u(12.4)}px ${E.SANS}`; ctx.fillStyle = c.name; const nx = PX + u(57), nameMax = PW - u(57) - u(48);
@@ -153,8 +156,8 @@ E.start({
       rows: [[{ type: "textarea", key: "models", label: "모델 목록" }],
         [{ type: "number", key: "selFrom", label: "처음 선택된 줄 번호 (목록 칸 기준)", min: 1, max: 40 }, { type: "number", key: "selTo", label: "강조할 줄 번호", min: 1, max: 40 }],
         [{ key: "search", label: "검색창 글자" }, { key: "subPre", label: "안내 줄 앞부분" }]] },
-    { title: "강조할 모델 아이콘", hint: "여기 넣은 이미지는 강조(클릭)할 줄의 아이콘에만 들어가요. 다른 모델 아이콘은 그대로예요. 비워두면 기본 아이콘이 나와요.",
-      rows: [[{ type: "images", key: "img.sel", label: "아이콘 이미지", max: 1 }, { type: "select", key: "icFit", label: "이미지 넣는 방식", options: [["fill", "칸에 꽉 채움"], ["pad", "안쪽 여백 두고"]] }]] },
+    { title: "모델 아이콘 바꾸기", hint: "기본은 지금 아이콘 그대로예요. 바꾸고 싶은 모델 칸에만 이미지를 넣으면 그 줄만 바뀌어요. (번호는 모델 목록 칸의 줄 순서)",
+      rows: [[{ type: "select", key: "icFit", label: "이미지 넣는 방식", options: [["fill", "칸에 꽉 채움"], ["pad", "안쪽 여백 두고"]] }], ...IC_ROWS] },
     { title: "② 팝업 → 스크롤", durKey: "2",
       rows: [[{ type: "bool", key: "reverse", label: "목록 거꾸로 (Wan → Seedance)" }, { type: "select", key: "startAt", label: "팝업 시작 위치", options: [["top", "맨 위 (아래로 스크롤)"], ["bottom", "맨 아래 (위로 스크롤)"]] }],
         [{ type: "number", key: "h1", label: "열린 뒤 멈춤", min: 0, max: 40 }, { type: "number", key: "dS", label: "스크롤 길이", min: 8, max: 120 }]] },
