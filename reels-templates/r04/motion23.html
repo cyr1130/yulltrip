@@ -51,7 +51,7 @@ function models() {
 }
 const T = () => {
   const a = S.appear === "cut" ? 0 : +S.a0, sS = a + +S.h1, sE = sS + +S.dS;
-  if (S.mode === "box") { const bS = sE + 4, bE = bS + +S.d2, xS = bE - 2, xE = bE + 6; return { a, sS, sE, bS, bE, xS, xE, total: xE + +S.d4 }; }
+  if (S.mode === "box") { const bS = sE + 4, bE = bS + +S.d2, xS = bE + 2, xE = bE + 10; return { a, sS, sE, bS, bE, xS, xE, total: xE + +S.d4 }; }
   const mS = sE + 2, mE = mS + +S.d2, kS = mE + 2, kE = kS + 6;
   return { a, sS, sE, mS, mE, kS, kE, xS: kS + 2, xE: kE + 4, total: kE + +S.d4 };
 };
@@ -61,9 +61,9 @@ function spark(x, y, r, col) {
   ctx.save(); ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * .3 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
   ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.restore();
 }
-function check(x, y, s, a) {
+function check(x, y, s, a, col = "#fff") {
   if (a <= 0) return; ctx.save(); ctx.globalAlpha *= clamp(a); ctx.translate(x, y); const k = lerp(.4, 1, back(clamp(a))); ctx.scale(k, k);
-  ctx.strokeStyle = "#fff"; ctx.lineWidth = s * .16; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = col; ctx.lineWidth = s * .16; ctx.lineCap = "round"; ctx.lineJoin = "round";
   ctx.beginPath(); ctx.moveTo(-s * .45, 0); ctx.lineTo(-s * .12, s * .32); ctx.lineTo(s * .48, -s * .36); ctx.stroke(); ctx.restore();
 }
 function icon(type, cx, cy, s) {
@@ -98,7 +98,7 @@ function boxStroke(x, y, w, h, r, p, col, lw) {
   if (S.boxGlow && S.keyMode !== "green") { ctx.shadowColor = col; ctx.shadowBlur = 24; }
   ctx.stroke(); ctx.restore();
 }
-function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressRow) {
+function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressRow, opt = {}) {
   const c = S.colors;
   E.shadowed(() => { E.rr(PX, y, PW, PH, u(14)); ctx.fillStyle = c.pop; ctx.fill(); }, 60, 20, "rgba(0,0,0,.5)");
   E.rr(PX, y, PW, PH, u(14)); ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 2; ctx.stroke();
@@ -117,7 +117,7 @@ function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressR
   const first = Math.max(0, Math.floor(scroll / ROW) - 1), last = Math.min(list.length - 1, Math.ceil((scroll + LIST_H) / ROW));
   for (let i = first; i <= last; i++) {
     const m = list[i], ry = top + i * ROW - scroll;
-    const selA = i === selNew ? selMix : 0, oldA = i === selOld ? 1 - selMix : 0, hv = i === hoverIdx ? hoverA : 0;
+    const selA = i === selNew ? selMix : 0, oldA = i === selOld && !opt.noOld ? 1 - selMix : 0, hv = i === hoverIdx ? hoverA : 0;
     const bgA = Math.max(selA, oldA);
     if (hv > 0 && bgA < 1) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = hv * (1 - bgA); ctx.fillStyle = c.hover; ctx.fill(); ctx.restore(); }
     if (bgA > 0) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = bgA; ctx.fillStyle = c.row; ctx.fill(); ctx.restore(); }
@@ -128,7 +128,7 @@ function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressR
     const nm = fitText(m.name, nameMax); ctx.fillText(nm, nx, ry + u(21));
     if (m.spark) spark(nx + ctx.measureText(nm).width + u(10), ry + u(20.5), u(5.4), c.spark);
     ctx.font = `400 ${u(9.6)}px ${E.SANS}`; ctx.fillStyle = c.desc; ctx.fillText(fitText(m.desc, PW - u(57) - u(44)), nx, ry + u(39));
-    if (selA > 0) check(PX + PW - u(26), ry + ROW / 2, u(14), selA);
+    if (selA > 0) check(PX + PW - u(26), ry + ROW / 2, u(14), selA, opt.checkCol);
     if (oldA > 0) check(PX + PW - u(26), ry + ROW / 2, u(14), oldA);
   }
   ctx.restore();
@@ -154,7 +154,7 @@ E.start({
       rows: [[{ type: "bool", key: "reverse", label: "목록 거꾸로 (Wan → Seedance)" }, { type: "select", key: "startAt", label: "팝업 시작 위치", options: [["top", "맨 위 (아래로 스크롤)"], ["bottom", "맨 아래 (위로 스크롤)"]] }],
         [{ type: "number", key: "h1", label: "열린 뒤 멈춤", min: 0, max: 40 }, { type: "number", key: "dS", label: "스크롤 길이", min: 8, max: 120 }]] },
     { title: "③ 강조 + 끝 유지", durKey: "3",
-      rows: [[{ type: "number", key: "d2", label: "커서 이동 / 네모 그리는 길이", min: 2, max: 40 }, { type: "bool", key: "moveCheck", label: "체크도 옮기기" }],
+      rows: [[{ type: "number", key: "d2", label: "커서 이동 / 네모 그리는 길이", min: 2, max: 40 }, { type: "bool", key: "moveCheck", label: "커서: 체크도 옮기기" }],
         [{ type: "number", key: "boxW", label: "네모 획 두께", min: 2, max: 30 }, { type: "bool", key: "boxGlow", label: "네모 빛 번짐" }, { type: "color", key: "colors.box", label: "네모 색" }],
         [{ type: "number", key: "d4", label: "끝 유지 (프레임)", min: 0, max: 240 }]] },
     { title: "색", rows: [[{ type: "color", key: "colors.pop", label: "팝업" }, { type: "color", key: "colors.row", label: "선택 줄" }, { type: "color", key: "colors.hover", label: "마우스 올린 줄" }],
@@ -168,7 +168,7 @@ E.start({
     const ix = v => { const i = clamp(Math.round(+v) - 1, 0, n - 1); return S.reverse ? n - 1 - i : i; }, iOld = ix(S.selFrom), iNew = ix(S.selTo);
     const Y = +S.y, ap = t.a ? prog(f, 0, t.a) : 1;
     const kp = box ? 0 : prog(f, t.kS, t.kE), rowPress = kp > 0 && kp < 1 ? Math.sin(Math.PI * kp) : 0;
-    const selMix = S.moveCheck ? clamp(prog(f, t.xS, t.xE)) : 0;
+    const selMix = S.moveCheck || box ? clamp(prog(f, t.xS, t.xE)) : 0;
     const maxS = Math.max(0, n * ROW - LIST_H), want = clamp((iNew - 2) * ROW, 0, maxS), from = S.startAt === "bottom" ? maxS : 0;
     const scroll = lerp(from, want, easeInOut(prog(f, t.sS, t.sE)));
     const rowY = Y + LIST_TOP + iNew * ROW - want;
@@ -181,7 +181,7 @@ E.start({
     ctx.save();
     if (S.appear === "pop") { const s = lerp(.6, 1, back(ap)); ctx.globalAlpha = clamp(ap * 4); ctx.translate(W / 2, Y + PH / 2); ctx.scale(s, s); ctx.translate(-W / 2, -(Y + PH / 2)); }
     else if (S.appear === "up") { ctx.globalAlpha = clamp(ap * 3); ctx.translate(0, lerp(H * .3, 0, back(ap))); }
-    popup(Y, list, scroll, iOld, iNew, selMix, hoverIdx, hoverA, { i: iNew, p: rowPress });
+    popup(Y, list, scroll, iOld, iNew, selMix, hoverIdx, hoverA, { i: iNew, p: rowPress }, box ? { noOld: true, checkCol: S.colors.box } : {});
     if (box) { const bp = easeInOut(prog(f, t.bS, t.bE)), o = u(1); boxStroke(PX + u(5) - o, rowY + u(3) - o, PW - u(10) + 2 * o, ROW - u(6) + 2 * o, u(10) + o, bp, S.colors.box, +S.boxW); }
     ctx.restore();
     if (!box) { const a = clamp(prog(f, 2, 8)); cursor(cx, cy, 2.3, a, rowPress); }
