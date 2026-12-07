@@ -5,7 +5,7 @@
 <body>
 <script>
 const E = Engine, U = U04; let ctx;
-const FILE = "motion23", TITLE = "모션 23 · 모델 선택 팝업 (커서로 클릭)", INTRO = "모델 선택 팝업이 뿅 나와요. 목록이 거꾸로(Wan → Seedance) 놓여 있고 위에서부터 아래로 쭉 스크롤해 내려가서, 커서가 'Dreamina Seedance 2.5'를 클릭하면 체크가 옮겨가요. (강조 방식을 '네모 획'으로 바꾸면 모션 24처럼 돼요.)";
+const FILE = "motion23", TITLE = "모션 23 · 모델 선택 팝업 (커서로 클릭)", INTRO = "모델 선택 팝업이 뿅 나와요. 원래 순서 목록의 맨 아래(Wan 3.0)에서 시작해 위로 쭉 스크롤해 올라가서, 커서가 'Dreamina Seedance 2.5'를 클릭하면 체크가 옮겨가요. (강조 방식을 '네모 획'으로 바꾸면 모션 24처럼 돼요.)";
 const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
 
 const MODELS = `Dreamina Seedance 2.5 Flash ✦ | 더 적은 크레딧으로 뛰어난 품질을 더 빠르게 생성
@@ -35,7 +35,7 @@ const IC_NAMES = MODELS.split("\n").map(l => l.split("|")[0].replace("✦", "").
 const IC_ROWS = []; for (let j = 0; j < IC_NAMES.length; j += 2) IC_ROWS.push(IC_NAMES.slice(j, j + 2).map((nm, q) => ({ type: "images", key: "img.r" + (j + q + 1), label: (j + q + 1) + ". " + nm, max: 1 })));
 const S = {
   keyMode: "solid", bg: "#0c0c0e", keyBg: "#00ff00", appear: "pop",
-  mode: "cursor", models: MODELS, selFrom: 2, selTo: 3, reverse: true, startAt: "top", moveCheck: true,
+  mode: "cursor", models: MODELS, selFrom: 2, selTo: 3, reverse: false, startAt: "bottom", moveCheck: true,
   search: "모델 검색", subPre: "생성에 이용할 모델: ",
   img: {}, icFit: "fill",
   y: 653, boxW: 10, boxGlow: true,
