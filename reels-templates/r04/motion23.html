@@ -5,6 +5,7 @@
 <body>
 <script>
 const E = Engine, U = U04; let ctx;
+const FILE = "motion23", TITLE = "모션 23 · 모델 선택 팝업 (커서로 클릭)", INTRO = "모델 선택 팝업이 뿅 나와요. 목록이 거꾸로(Wan → Seedance) 놓여 있고 위에서부터 아래로 쭉 스크롤해 내려가서, 커서가 'Dreamina Seedance 2.5'를 클릭하면 체크가 옮겨가요. (강조 방식을 '네모 획'으로 바꾸면 모션 24처럼 돼요.)";
 const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
 
 const MODELS = `Dreamina Seedance 2.5 Flash ✦ | 더 적은 크레딧으로 뛰어난 품질을 더 빠르게 생성
@@ -32,14 +33,14 @@ Wan 3.0 ✦ | 사실적인 모션, 동기화된 오디오`;
 
 const S = {
   keyMode: "solid", bg: "#0c0c0e", keyBg: "#00ff00", appear: "pop",
-  models: MODELS, selFrom: 2, selTo: 3, startAt: "bottom",
-  search: "모델 검색", subPre: "생성에 이용할 모델: ", barRest: "9:16 · 480p 초안", barVideo: "1 video",
-  y: 548, showCursor: true,
-  colors: { panel: "#19191c", pop: "#232326", row: "#323236", hover: "#2b2b2f", iconBg: "#2e2e32", name: "#f3f3f5", desc: "#8e8e94", spark: "#3b8cff", chip: "#2a2a2e" },
-  a0: 10, d1: 14, h1: 6, dS: 44, d2: 10, h2: 10, d3: 8, d4: 24,
+  mode: "cursor", models: MODELS, selFrom: 2, selTo: 3, reverse: true, startAt: "top", moveCheck: true,
+  search: "모델 검색", subPre: "생성에 이용할 모델: ",
+  y: 653, boxW: 10, boxGlow: true,
+  colors: { pop: "#232326", row: "#323236", hover: "#2b2b2f", iconBg: "#2e2e32", name: "#f3f3f5", desc: "#8e8e94", spark: "#3b8cff", box: "#ff2d2d" },
+  a0: 10, h1: 8, dS: 44, d2: 12, d4: 30,
 };
 const K = 3.4, PX = 95, PW = 1250, u = v => v * K;
-const ROW = u(57), LIST_TOP = u(74), VIS = 5, LIST_H = ROW * VIS, PH = LIST_TOP + LIST_H + u(8), GAP = u(10), BAR_H = u(56);
+const ROW = u(57), LIST_TOP = u(74), VIS = 5, LIST_H = ROW * VIS, PH = LIST_TOP + LIST_H + u(8);
 
 function models() {
   return String(S.models).split("\n").map(s => s.trim()).filter(Boolean).map(line => {
@@ -49,9 +50,10 @@ function models() {
   });
 }
 const T = () => {
-  const a = S.appear === "cut" ? 0 : +S.a0, cIn = a, pS = cIn + +S.d1, pE = pS + 6, oS = pE - 2, oE = oS + 8, sS = oE + +S.h1, sE = sS + +S.dS;
-  const mS = sE + 2, mE = mS + +S.d2, kS = mE + 2, kE = kS + 6, cS = kE + +S.h2, cE = cS + +S.d3;
-  return { a, cIn, pS, pE, oS, oE, sS, sE, mS, mE, kS, kE, cS, cE, total: cE + +S.d4 };
+  const a = S.appear === "cut" ? 0 : +S.a0, sS = a + +S.h1, sE = sS + +S.dS;
+  if (S.mode === "box") { const bS = sE + 4, bE = bS + +S.d2, xS = bE - 2, xE = bE + 6; return { a, sS, sE, bS, bE, xS, xE, total: xE + +S.d4 }; }
+  const mS = sE + 2, mE = mS + +S.d2, kS = mE + 2, kE = kS + 6;
+  return { a, sS, sE, mS, mE, kS, kE, xS: kS + 2, xE: kE + 4, total: kE + +S.d4 };
 };
 
 function fitText(s, maxW) { if (ctx.measureText(s).width <= maxW) return s; let t = s; while (t.length && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1); return t + "…"; }
@@ -87,31 +89,15 @@ function cursor(x, y, sc, alpha, press) {
   ctx.strokeStyle = "#000"; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore();
 }
 
-// 아래 바: ‹ 버튼 + 모델 칩 + 옵션 + 전송 버튼
-function bar(y, label, labelOld, swap, chipPress) {
-  const c = S.colors; E.rr(PX, y, PW, BAR_H, u(14)); ctx.fillStyle = c.panel; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 2; ctx.stroke();
-  const cy = y + BAR_H / 2, ch = u(28); ctx.textBaseline = "middle"; ctx.textAlign = "left";
-  E.rr(PX + u(12), cy - ch / 2, u(22), ch, u(7)); ctx.fillStyle = c.chip; ctx.fill();
-  ctx.strokeStyle = "#cfcfd4"; ctx.lineWidth = u(1.5); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(PX + u(25), cy - u(5)); ctx.lineTo(PX + u(20), cy); ctx.lineTo(PX + u(25), cy + u(5)); ctx.stroke();
-  ctx.font = `600 ${u(11.5)}px ${E.SANS}`;
-  const w0 = ctx.measureText(labelOld).width, w1 = ctx.measureText(label).width, tw = lerp(w0, w1, easeInOut(swap));
-  const cx = PX + u(40), cw = tw + u(32);
-  E.rr(cx, cy - ch / 2, cw, ch, u(8)); ctx.fillStyle = c.chip; ctx.fill();
-  if (chipPress > 0) { ctx.save(); ctx.globalAlpha = chipPress * .18; ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore(); }
-  ctx.save(); ctx.beginPath(); ctx.rect(cx + u(8), cy - ch / 2, tw + u(5), ch); ctx.clip(); ctx.fillStyle = c.name;
-  if (swap < 1) { ctx.globalAlpha = 1 - clamp(swap * 2); ctx.fillText(labelOld, cx + u(10), cy + u(1) - u(6) * swap); }
-  if (swap > 0) { ctx.globalAlpha = clamp(swap * 2 - .6); ctx.fillText(label, cx + u(10), cy + u(1) + u(6) * (1 - swap)); }
-  ctx.restore();
-  const ax = cx + cw - u(14); ctx.strokeStyle = "#cfcfd4"; ctx.lineWidth = u(1.4); ctx.beginPath(); ctx.moveTo(ax - u(4), cy + u(2)); ctx.lineTo(ax, cy - u(2)); ctx.lineTo(ax + u(4), cy + u(2)); ctx.stroke();
-  let x = cx + cw + u(12); ctx.font = `500 ${u(11)}px ${E.SANS}`; ctx.fillStyle = "#d9d9de";
-  const right = PX + PW - u(46);
-  if (x + ctx.measureText(S.barRest).width < right) { ctx.fillText(S.barRest, x, cy + u(1)); x += ctx.measureText(S.barRest).width + u(9); spark(x, cy, u(5), c.spark); x += u(12); }
-  const vt = "· " + S.barVideo; if (x + ctx.measureText(vt).width + u(14) < right) { ctx.fillText(vt, x, cy + u(1)); x += ctx.measureText(vt).width + u(10); ctx.strokeStyle = "#cfcfd4"; ctx.lineWidth = u(1.3); ctx.beginPath(); ctx.moveTo(x - u(3), cy - u(1.5)); ctx.lineTo(x, cy + u(1.5)); ctx.lineTo(x + u(3), cy - u(1.5)); ctx.stroke(); }
-  const sx = PX + PW - u(26); ctx.beginPath(); ctx.arc(sx, cy, u(14), 0, 7); ctx.fillStyle = "#fff"; ctx.fill();
-  ctx.strokeStyle = "#111"; ctx.lineWidth = u(1.8); ctx.beginPath(); ctx.moveTo(sx, cy + u(6)); ctx.lineTo(sx, cy - u(6)); ctx.moveTo(sx - u(5), cy - u(1)); ctx.lineTo(sx, cy - u(6)); ctx.lineTo(sx + u(5), cy - u(1)); ctx.stroke();
-  return { cx, cw, cy };
+// 둥근 네모 획을 한 바퀴 그리며 나타남 (위 가운데에서 시작)
+function boxStroke(x, y, w, h, r, p, col, lw) {
+  if (p <= 0) return; const per = 2 * (w + h - 4 * r) + 2 * Math.PI * r; ctx.save();
+  ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.lineTo(x + w / 2, y);
+  ctx.setLineDash([per * p, per]); ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (S.boxGlow && S.keyMode !== "green") { ctx.shadowColor = col; ctx.shadowBlur = 24; }
+  ctx.stroke(); ctx.restore();
 }
-
 function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressRow) {
   const c = S.colors;
   E.shadowed(() => { E.rr(PX, y, PW, PH, u(14)); ctx.fillStyle = c.pop; ctx.fill(); }, 60, 20, "rgba(0,0,0,.5)");
@@ -153,64 +139,52 @@ function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressR
 }
 
 E.start({
-  title: "모션 23 · 모델 선택 팝업 (역순 스크롤 → 클릭)", group: "릴스04 템플릿", file: "motion23", state: S, alpha: true,
-  intro: "아래 바의 모델 칩을 클릭하면 모델 선택 팝업이 열려요. 목록 맨 아래에서 시작해 위로 쭉 스크롤해 올라가고, 커서가 'Dreamina Seedance 2.5'를 클릭하면 체크가 옮겨가요. 팝업이 닫히면 칩 이름도 바뀌어요.",
+  title: TITLE, group: "릴스04 템플릿", file: FILE, state: S, alpha: true,
+  intro: INTRO,
   sections: [
     { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키 (그림자 없음)"], ["none", "투명"]] }],
         [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }],
-        [{ type: "select", key: "appear", label: "바 등장", options: [["cut", "바로 (컷)"], ["pop", "톡 커지며"], ["up", "아래에서 올라옴"]] }, { type: "number", key: "a0", label: "등장 길이", min: 2, max: 30 }],
-        [{ type: "number", key: "y", label: "팝업 위치 (위에서 px)", min: 0, max: 1200 }, { type: "bool", key: "showCursor", label: "커서 보이기" }]] },
+        [{ type: "select", key: "appear", label: "팝업 등장", options: [["cut", "바로 (컷)"], ["pop", "톡 커지며"], ["up", "아래에서 올라옴"]] }, { type: "number", key: "a0", label: "등장 길이", min: 2, max: 30 }],
+        [{ type: "select", key: "mode", label: "강조 방식", options: [["cursor", "마우스 커서로 클릭"], ["box", "네모 획으로 강조"]] }, { type: "number", key: "y", label: "팝업 위치 (위에서 px)", min: 0, max: 1400 }]] },
     { title: "① 모델 목록", durKey: "1", hint: "한 줄에 하나씩 '모델 이름 | 설명'. 이름 뒤에 ✦를 붙이면 파란 별이 붙어요. 아이콘은 이름(Dreamina·Veo·Grok·LTX·PixVerse·Luma·HappyHorse·Wan)으로 자동이에요.",
       rows: [[{ type: "textarea", key: "models", label: "모델 목록" }],
-        [{ type: "number", key: "selFrom", label: "처음 선택된 줄 번호", min: 1, max: 40 }, { type: "number", key: "selTo", label: "클릭할 줄 번호", min: 1, max: 40 }],
-        [{ key: "search", label: "검색창 글자" }, { key: "subPre", label: "안내 줄 앞부분" }],
-        [{ key: "barRest", label: "바 옵션 글자" }, { key: "barVideo", label: "바 개수 글자" }]] },
-    { title: "② 칩 클릭 → 팝업 → 스크롤", durKey: "2",
-      rows: [[{ type: "select", key: "startAt", label: "팝업 시작 위치", options: [["bottom", "맨 아래 (역순으로 올라감)"], ["top", "맨 위"]] }],
-        [{ type: "number", key: "d1", label: "커서가 칩까지", min: 4, max: 40 }, { type: "number", key: "h1", label: "열린 뒤 멈춤", min: 0, max: 40 }, { type: "number", key: "dS", label: "스크롤 길이", min: 8, max: 120 }]] },
-    { title: "③ 모델 클릭 → 닫힘 + 끝 유지", durKey: "3",
-      rows: [[{ type: "number", key: "d2", label: "커서 이동", min: 2, max: 30 }, { type: "number", key: "h2", label: "클릭 후 멈춤", min: 0, max: 40 }, { type: "number", key: "d3", label: "닫히는 길이", min: 2, max: 20 }],
+        [{ type: "number", key: "selFrom", label: "처음 선택된 줄 번호 (목록 칸 기준)", min: 1, max: 40 }, { type: "number", key: "selTo", label: "강조할 줄 번호", min: 1, max: 40 }],
+        [{ key: "search", label: "검색창 글자" }, { key: "subPre", label: "안내 줄 앞부분" }]] },
+    { title: "② 팝업 → 스크롤", durKey: "2",
+      rows: [[{ type: "bool", key: "reverse", label: "목록 거꾸로 (Wan → Seedance)" }, { type: "select", key: "startAt", label: "팝업 시작 위치", options: [["top", "맨 위 (아래로 스크롤)"], ["bottom", "맨 아래 (위로 스크롤)"]] }],
+        [{ type: "number", key: "h1", label: "열린 뒤 멈춤", min: 0, max: 40 }, { type: "number", key: "dS", label: "스크롤 길이", min: 8, max: 120 }]] },
+    { title: "③ 강조 + 끝 유지", durKey: "3",
+      rows: [[{ type: "number", key: "d2", label: "커서 이동 / 네모 그리는 길이", min: 2, max: 40 }, { type: "bool", key: "moveCheck", label: "체크도 옮기기" }],
+        [{ type: "number", key: "boxW", label: "네모 획 두께", min: 2, max: 30 }, { type: "bool", key: "boxGlow", label: "네모 빛 번짐" }, { type: "color", key: "colors.box", label: "네모 색" }],
         [{ type: "number", key: "d4", label: "끝 유지 (프레임)", min: 0, max: 240 }]] },
-    { title: "색", rows: [[{ type: "color", key: "colors.pop", label: "팝업" }, { type: "color", key: "colors.panel", label: "아래 바" }, { type: "color", key: "colors.row", label: "선택 줄" }],
-        [{ type: "color", key: "colors.hover", label: "마우스 올린 줄" }, { type: "color", key: "colors.desc", label: "설명 글자" }, { type: "color", key: "colors.spark", label: "파란 별" }]] },
+    { title: "색", rows: [[{ type: "color", key: "colors.pop", label: "팝업" }, { type: "color", key: "colors.row", label: "선택 줄" }, { type: "color", key: "colors.hover", label: "마우스 올린 줄" }],
+        [{ type: "color", key: "colors.desc", label: "설명 글자" }, { type: "color", key: "colors.spark", label: "파란 별" }]] },
   ],
   durations: { 1: () => T().a, 2: () => T().sE - T().a, 3: () => T().total - T().sE },
   length: () => T().total,
   render(f) {
-    ctx = E.ctx; const t = T(), list = models(), n = list.length;
+    ctx = E.ctx; const t = T(), list = S.reverse ? models().reverse() : models(), n = list.length, box = S.mode === "box";
     if (S.keyMode !== "none") { ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H); }
-    const iOld = clamp(Math.round(+S.selFrom) - 1, 0, n - 1), iNew = clamp(Math.round(+S.selTo) - 1, 0, n - 1);
-    const Y = +S.y, barY = Y + PH + GAP, ap = t.a ? prog(f, 0, t.a) : 1;
-    // 클릭 진행
-    const pp = prog(f, t.pS, t.pE), chipPress = pp > 0 && pp < 1 ? Math.sin(Math.PI * pp) : 0;
-    const kp = prog(f, t.kS, t.kE), rowPress = kp > 0 && kp < 1 ? Math.sin(Math.PI * kp) : 0, selMix = clamp(prog(f, t.kS + 2, t.kE + 4));
-    const swap = prog(f, t.cS, t.cE + 4);
-    const labelOld = list[iOld] ? list[iOld].short : "", labelNew = list[iNew] ? list[iNew].short : "";
-    ctx.save();
-    if (S.appear === "pop") { const s = lerp(.6, 1, back(ap)); ctx.globalAlpha = clamp(ap * 4); ctx.translate(W / 2, barY + BAR_H / 2); ctx.scale(s, s); ctx.translate(-W / 2, -(barY + BAR_H / 2)); }
-    else if (S.appear === "up") { ctx.globalAlpha = clamp(ap * 3); ctx.translate(0, lerp(H * .3, 0, back(ap))); }
-    const b = bar(barY, labelNew, labelOld, swap, chipPress);
-    // 팝업: 열림/닫힘 (칩 쪽에서 커지며)
-    const op = easeOut(prog(f, t.oS, t.oE)), cl = easeIn(prog(f, t.cS, t.cE)), vis = op * (1 - cl);
+    const ix = v => { const i = clamp(Math.round(+v) - 1, 0, n - 1); return S.reverse ? n - 1 - i : i; }, iOld = ix(S.selFrom), iNew = ix(S.selTo);
+    const Y = +S.y, ap = t.a ? prog(f, 0, t.a) : 1;
+    const kp = box ? 0 : prog(f, t.kS, t.kE), rowPress = kp > 0 && kp < 1 ? Math.sin(Math.PI * kp) : 0;
+    const selMix = S.moveCheck ? clamp(prog(f, t.xS, t.xE)) : 0;
     const maxS = Math.max(0, n * ROW - LIST_H), want = clamp((iNew - 2) * ROW, 0, maxS), from = S.startAt === "bottom" ? maxS : 0;
-    const sp = prog(f, t.sS, t.sE), scroll = lerp(from, want, easeInOut(sp));
-    // 커서 위치: 칩 → 목록 가운데 (스크롤 중) → 클릭할 줄
-    const chipPt = [b.cx + b.cw * .45, b.cy + u(4)], restPt = [PX + u(210), Y + LIST_TOP + LIST_H * .62];
-    const rowY = Y + LIST_TOP + iNew * ROW - want + ROW / 2, tgtPt = [PX + u(150), rowY + u(3)];
-    let cx = chipPt[0], cy = chipPt[1];
-    const enter = easeOut(prog(f, t.cIn, t.pS - 2)); cx = lerp(chipPt[0] + u(120), chipPt[0], enter); cy = lerp(chipPt[1] + u(110), chipPt[1], enter);
-    const m1 = easeInOut(prog(f, t.oE - 2, t.sS + 6)); cx = lerp(cx, restPt[0], m1); cy = lerp(cy, restPt[1], m1);
-    const m2 = easeInOut(prog(f, t.mS, t.mE)); cx = lerp(cx, tgtPt[0], m2); cy = lerp(cy, tgtPt[1], m2);
-    // 커서 아래에 있는 줄 hover
+    const scroll = lerp(from, want, easeInOut(prog(f, t.sS, t.sE)));
+    const rowY = Y + LIST_TOP + iNew * ROW - want;
+    // 커서: 오른쪽 아래에서 들어와 목록 위에 머물다 → 강조할 줄 클릭
+    const restPt = [PX + u(210), Y + LIST_TOP + LIST_H * .62], tgtPt = [PX + u(150), rowY + ROW / 2 + u(3)];
+    const enter = easeOut(prog(f, 2, t.sS)); let cx = lerp(restPt[0] + u(130), restPt[0], enter), cy = lerp(restPt[1] + u(170), restPt[1], enter);
+    if (!box) { const m2 = easeInOut(prog(f, t.mS, t.mE)); cx = lerp(cx, tgtPt[0], m2); cy = lerp(cy, tgtPt[1], m2); }
     let hoverIdx = -1, hoverA = 0;
-    if (vis > 0 && f >= t.oE) { const ly = cy - (Y + LIST_TOP) + scroll; if (cy > Y + LIST_TOP && cy < Y + LIST_TOP + LIST_H) { hoverIdx = Math.floor(ly / ROW); hoverA = 1; } }
-    if (vis > 0) {
-      ctx.save(); ctx.globalAlpha *= clamp(vis * 1.6); const s = lerp(.92, 1, vis), ox = b.cx, oy = Y + PH;
-      ctx.translate(ox, oy); ctx.scale(s, s); ctx.translate(-ox, -oy + u(14) * (1 - vis));
-      popup(Y, list, scroll, iOld, iNew, selMix, hoverIdx, hoverA, { i: iNew, p: rowPress }); ctx.restore();
-    }
-    if (S.showCursor) { const a = clamp(prog(f, t.cIn, t.cIn + 5)); cursor(cx, cy, 2.3, a, Math.max(chipPress, rowPress)); }
+    if (!box && f >= t.a && cy > Y + LIST_TOP && cy < Y + LIST_TOP + LIST_H) { hoverIdx = Math.floor((cy - (Y + LIST_TOP) + scroll) / ROW); hoverA = 1; }
+    ctx.save();
+    if (S.appear === "pop") { const s = lerp(.6, 1, back(ap)); ctx.globalAlpha = clamp(ap * 4); ctx.translate(W / 2, Y + PH / 2); ctx.scale(s, s); ctx.translate(-W / 2, -(Y + PH / 2)); }
+    else if (S.appear === "up") { ctx.globalAlpha = clamp(ap * 3); ctx.translate(0, lerp(H * .3, 0, back(ap))); }
+    popup(Y, list, scroll, iOld, iNew, selMix, hoverIdx, hoverA, { i: iNew, p: rowPress });
+    if (box) { const bp = easeInOut(prog(f, t.bS, t.bE)), o = u(1); boxStroke(PX + u(5) - o, rowY + u(3) - o, PW - u(10) + 2 * o, ROW - u(6) + 2 * o, u(10) + o, bp, S.colors.box, +S.boxW); }
     ctx.restore();
+    if (!box) { const a = clamp(prog(f, 2, 8)); cursor(cx, cy, 2.3, a, rowPress); }
   },
 });
 </script>

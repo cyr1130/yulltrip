@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 24</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="engine.js"></script><script src="common.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04; let ctx;
+const FILE = "motion24", TITLE = "모션 24 · 모델 선택 팝업 (네모 획 강조)", INTRO = "모델 선택 팝업이 뿅 나와요. 목록이 거꾸로(Wan → Seedance) 놓여 있고 위에서부터 아래로 쭉 스크롤해 내려간 뒤, 'Dreamina Seedance 2.5' 줄 둘레로 네모 획이 한 바퀴 그려지며 강조되고 체크가 옮겨가요. (커서 없음)";
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+
+const MODELS = `Dreamina Seedance 2.5 Flash ✦ | 더 적은 크레딧으로 뛰어난 품질을 더 빠르게 생성
+Dreamina Seedance 2.5 Draft | 더 많은 크레딧을 사용하기 전에 아이디어를 테스트할 수 있도록 4배 저렴하게
+Dreamina Seedance 2.5 ✦ | 더 사실적이고 더 긴 동영상, 정밀한 편집. 최대 50개 참조.
+Dreamina Seedance 2.0 Mini ✦ | 가장 비용 효율적, 더 빠른 결과
+Dreamina Seedance 2.0 Fast ✦ | 빠른 생성, 더 낮은 비용
+Dreamina Seedance 2.0 ✦ | 가장 다재다능하며, 감독 수준의 제어 지원
+Dreamina Seedance 1.0 Fast | 영화 수준의 성능, 더 빠르게 생성하고 더 효율적으로 크레딧 이용.
+Gemini Omni 1.1 Flash ✦ | Google의 멀티모달 동영상 생성 모델
+Veo 3.1 ✦ | Google의 최신 동영상 생성 모델, 이제 자체 오디오 제공.
+Veo 3.1 Fast ✦ | 고품질 비주얼과 오디오로 빠르게 생성
+Veo 3.1 Lite ✦ | 비용 효율적으로 오디오 포함 동영상 생성
+Grok Imagine Video 1.5 ✦ | 자연스러운 움직임, 선명한 음성, 동기화된 오디오
+Grok Imagine 1.5 Lite ✦ | 오디오를 지원하는 빠르고 비용 효율적인 동영상 생성
+LTX 2.5 Fast ✦ | 동기화된 오디오를 지원하는 빠른 동영상 생성
+LTX 2.5 Pro ✦ | 높은 충실도의 비주얼, 일관된 샷, 동기화된 오디오
+PixVerse 5.6 ✦ | 영화 같은 비주얼, 더 풍부한 디테일, 몰입감 있는 사운드
+PixVerse 5.5 ✦ | 빠른 생성, 안정적인 움직임
+PixVerse 5 ✦ | 부드러운 움직임, 풍부한 디테일, 일관된 비주얼
+Luma Ray 3.2 ✦ | 정밀한 키프레임 제어가 가능한 시네마틱 비디오
+HappyHorse 1.1 ✦ | 부드러운 모션, 이미지 충실도, 네이티브 오디오
+Wan 3.0 Prime ✦ | 풍부한 디테일, 자연스러운 움직임
+Wan 3.0 ✦ | 사실적인 모션, 동기화된 오디오`;
+
+const S = {
+  keyMode: "solid", bg: "#0c0c0e", keyBg: "#00ff00", appear: "pop",
+  mode: "box", models: MODELS, selFrom: 2, selTo: 3, reverse: true, startAt: "top", moveCheck: true,
+  search: "모델 검색", subPre: "생성에 이용할 모델: ",
+  y: 653, boxW: 10, boxGlow: true,
+  colors: { pop: "#232326", row: "#323236", hover: "#2b2b2f", iconBg: "#2e2e32", name: "#f3f3f5", desc: "#8e8e94", spark: "#3b8cff", box: "#ff2d2d" },
+  a0: 10, h1: 8, dS: 44, d2: 12, d4: 30,
+};
+const K = 3.4, PX = 95, PW = 1250, u = v => v * K;
+const ROW = u(57), LIST_TOP = u(74), VIS = 5, LIST_H = ROW * VIS, PH = LIST_TOP + LIST_H + u(8);
+
+function models() {
+  return String(S.models).split("\n").map(s => s.trim()).filter(Boolean).map(line => {
+    const [a, ...rest] = line.split("|"); let name = a.trim(); const spark = name.includes("✦"); name = name.replace("✦", "").trim();
+    const n = name.toLowerCase(), icon = n.startsWith("dreamina") ? "d" : n.startsWith("gemini") || n.startsWith("veo") ? "g" : n.startsWith("grok") ? "grok" : n.startsWith("ltx") ? "ltx" : n.startsWith("pixverse") ? "pix" : n.startsWith("luma") ? "luma" : n.startsWith("happy") ? "horse" : n.startsWith("wan") ? "wan" : "dot";
+    return { name, desc: rest.join("|").trim(), spark, icon, short: name.replace(/^Dreamina\s+/i, "") };
+  });
+}
+const T = () => {
+  const a = S.appear === "cut" ? 0 : +S.a0, sS = a + +S.h1, sE = sS + +S.dS;
+  if (S.mode === "box") { const bS = sE + 4, bE = bS + +S.d2, xS = bE - 2, xE = bE + 6; return { a, sS, sE, bS, bE, xS, xE, total: xE + +S.d4 }; }
+  const mS = sE + 2, mE = mS + +S.d2, kS = mE + 2, kE = kS + 6;
+  return { a, sS, sE, mS, mE, kS, kE, xS: kS + 2, xE: kE + 4, total: kE + +S.d4 };
+};
+
+function fitText(s, maxW) { if (ctx.measureText(s).width <= maxW) return s; let t = s; while (t.length && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1); return t + "…"; }
+function spark(x, y, r, col) {
+  ctx.save(); ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * .3 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.restore();
+}
+function check(x, y, s, a) {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha *= clamp(a); ctx.translate(x, y); const k = lerp(.4, 1, back(clamp(a))); ctx.scale(k, k);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = s * .16; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(-s * .45, 0); ctx.lineTo(-s * .12, s * .32); ctx.lineTo(s * .48, -s * .36); ctx.stroke(); ctx.restore();
+}
+function icon(type, cx, cy, s) {
+  ctx.save(); ctx.translate(cx, cy); ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const k = s / 100;
+  if (type === "d") { ctx.scale(k, k); ctx.beginPath(); ctx.moveTo(-26, 10); ctx.lineTo(27, -27); ctx.lineTo(10, 27); ctx.lineTo(2, 5); ctx.lineTo(-6, 18); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fill(); }
+  else if (type === "g") { ctx.font = `800 ${s * .52}px ${E.SANS}`; ctx.fillText("G", 0, s * .03); }
+  else if (type === "grok") { ctx.lineWidth = s * .075; ctx.beginPath(); ctx.arc(0, 0, s * .22, Math.PI * .1, Math.PI * 1.35); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, s * .22, Math.PI * 1.6, Math.PI * 2.85, false); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-s * .3, s * .3); ctx.lineTo(s * .3, -s * .3); ctx.stroke(); }
+  else if (type === "ltx") { ctx.font = `800 ${s * .3}px ${E.SANS}`; ctx.fillText("Ltx", 0, s * .02); }
+  else if (type === "pix") { ctx.scale(k, k); ctx.beginPath(); ctx.moveTo(-14, -24); ctx.lineTo(4, -24); ctx.quadraticCurveTo(22, -24, 22, -6); ctx.quadraticCurveTo(22, 12, 4, 12); ctx.lineTo(-2, 12); ctx.lineTo(-14, 26); ctx.closePath(); ctx.fill(); }
+  else if (type === "luma") { ctx.scale(k, k); ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(22, 0); ctx.lineTo(0, 26); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(-22, 0); ctx.lineTo(0, 26); ctx.closePath(); ctx.globalAlpha = .45; ctx.fill(); }
+  else if (type === "horse") { ctx.font = `400 ${s * .72}px ${E.SANS}`; ctx.fillText("♞", 0, s * .04); }
+  else if (type === "wan") { ctx.lineWidth = s * .07; for (let i = 0; i < 3; i++) { ctx.save(); ctx.rotate(i * Math.PI * 2 / 3); ctx.beginPath(); ctx.arc(s * .1, 0, s * .17, -Math.PI * .6, Math.PI * .55); ctx.stroke(); ctx.restore(); } }
+  else { ctx.beginPath(); ctx.arc(0, 0, s * .14, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+// 커서: 흰 화살표 (어두운 화면용), 누르면 회색
+function cursor(x, y, sc, alpha, press) {
+  if (alpha <= 0) return; ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); const k = sc * (1 - .1 * press); ctx.scale(k, k);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 34); ctx.lineTo(8, 26); ctx.lineTo(14, 39); ctx.lineTo(20, 36); ctx.lineTo(14, 24); ctx.lineTo(25, 24); ctx.closePath();
+  if (S.keyMode !== "green") { ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3; }
+  const v = Math.round(lerp(255, 170, press)); ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fill(); ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore();
+}
+
+// 둥근 네모 획을 한 바퀴 그리며 나타남 (위 가운데에서 시작)
+function boxStroke(x, y, w, h, r, p, col, lw) {
+  if (p <= 0) return; const per = 2 * (w + h - 4 * r) + 2 * Math.PI * r; ctx.save();
+  ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.lineTo(x + w / 2, y);
+  ctx.setLineDash([per * p, per]); ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (S.boxGlow && S.keyMode !== "green") { ctx.shadowColor = col; ctx.shadowBlur = 24; }
+  ctx.stroke(); ctx.restore();
+}
+function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressRow) {
+  const c = S.colors;
+  E.shadowed(() => { E.rr(PX, y, PW, PH, u(14)); ctx.fillStyle = c.pop; ctx.fill(); }, 60, 20, "rgba(0,0,0,.5)");
+  E.rr(PX, y, PW, PH, u(14)); ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  // 검색
+  ctx.strokeStyle = "#9a9aa0"; ctx.lineWidth = u(1.3); ctx.beginPath(); ctx.arc(PX + u(20), y + u(20), u(4.6), 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(PX + u(23.4), y + u(23.4)); ctx.lineTo(PX + u(27), y + u(27)); ctx.stroke();
+  ctx.font = `400 ${u(11)}px ${E.SANS}`; ctx.fillStyle = "#9a9aa0"; ctx.fillText(S.search, PX + u(34), y + u(20.5));
+  // 현재 모델 안내 (선택 바뀌면 같이 바뀜)
+  ctx.font = `400 ${u(9.6)}px ${E.SANS}`; ctx.fillStyle = "#77777d";
+  const sub = n => fitText(S.subPre + (list[n] ? list[n].name : ""), PW - u(28));
+  ctx.save(); ctx.globalAlpha = 1 - selMix; ctx.fillText(sub(selOld), PX + u(14), y + u(54)); ctx.globalAlpha = selMix; ctx.fillText(sub(selNew), PX + u(14), y + u(54)); ctx.restore();
+  ctx.fillStyle = "rgba(255,255,255,.07)"; ctx.fillRect(PX + u(14), y + u(66), PW - u(28), 2);
+  // 목록
+  const top = y + LIST_TOP; ctx.save(); ctx.beginPath(); ctx.rect(PX, top - u(4), PW, LIST_H + u(4)); ctx.clip();
+  const first = Math.max(0, Math.floor(scroll / ROW) - 1), last = Math.min(list.length - 1, Math.ceil((scroll + LIST_H) / ROW));
+  for (let i = first; i <= last; i++) {
+    const m = list[i], ry = top + i * ROW - scroll;
+    const selA = i === selNew ? selMix : 0, oldA = i === selOld ? 1 - selMix : 0, hv = i === hoverIdx ? hoverA : 0;
+    const bgA = Math.max(selA, oldA);
+    if (hv > 0 && bgA < 1) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = hv * (1 - bgA); ctx.fillStyle = c.hover; ctx.fill(); ctx.restore(); }
+    if (bgA > 0) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = bgA; ctx.fillStyle = c.row; ctx.fill(); ctx.restore(); }
+    if (i === pressRow.i && pressRow.p > 0) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = pressRow.p * .07; ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore(); }
+    E.rr(PX + u(14), ry + u(12), u(33), u(33), u(8)); ctx.fillStyle = c.iconBg; ctx.fill();
+    icon(m.icon, PX + u(30.5), ry + u(28.5), u(33));
+    ctx.font = `600 ${u(12.4)}px ${E.SANS}`; ctx.fillStyle = c.name; const nx = PX + u(57), nameMax = PW - u(57) - u(48);
+    const nm = fitText(m.name, nameMax); ctx.fillText(nm, nx, ry + u(21));
+    if (m.spark) spark(nx + ctx.measureText(nm).width + u(10), ry + u(20.5), u(5.4), c.spark);
+    ctx.font = `400 ${u(9.6)}px ${E.SANS}`; ctx.fillStyle = c.desc; ctx.fillText(fitText(m.desc, PW - u(57) - u(44)), nx, ry + u(39));
+    if (selA > 0) check(PX + PW - u(26), ry + ROW / 2, u(14), selA);
+    if (oldA > 0) check(PX + PW - u(26), ry + ROW / 2, u(14), oldA);
+  }
+  ctx.restore();
+  // 스크롤바
+  const total = list.length * ROW, maxS = Math.max(1, total - LIST_H);
+  if (total > LIST_H) { const th = Math.max(u(24), LIST_H * LIST_H / total), ty = top + (LIST_H - th) * (scroll / maxS);
+    E.rr(PX + PW - u(5), ty, u(2.6), th, u(1.3)); ctx.fillStyle = "rgba(255,255,255,.22)"; ctx.fill(); }
+}
+
+E.start({
+  title: TITLE, group: "릴스04 템플릿", file: FILE, state: S, alpha: true,
+  intro: INTRO,
+  sections: [
+    { title: "공통", rows: [[{ type: "select", key: "keyMode", label: "배경 방식", options: [["solid", "단색 배경"], ["green", "크로마키 (그림자 없음)"], ["none", "투명"]] }],
+        [{ type: "color", key: "bg", label: "단색 배경색" }, { type: "color", key: "keyBg", label: "크로마키 색" }],
+        [{ type: "select", key: "appear", label: "팝업 등장", options: [["cut", "바로 (컷)"], ["pop", "톡 커지며"], ["up", "아래에서 올라옴"]] }, { type: "number", key: "a0", label: "등장 길이", min: 2, max: 30 }],
+        [{ type: "select", key: "mode", label: "강조 방식", options: [["cursor", "마우스 커서로 클릭"], ["box", "네모 획으로 강조"]] }, { type: "number", key: "y", label: "팝업 위치 (위에서 px)", min: 0, max: 1400 }]] },
+    { title: "① 모델 목록", durKey: "1", hint: "한 줄에 하나씩 '모델 이름 | 설명'. 이름 뒤에 ✦를 붙이면 파란 별이 붙어요. 아이콘은 이름(Dreamina·Veo·Grok·LTX·PixVerse·Luma·HappyHorse·Wan)으로 자동이에요.",
+      rows: [[{ type: "textarea", key: "models", label: "모델 목록" }],
+        [{ type: "number", key: "selFrom", label: "처음 선택된 줄 번호 (목록 칸 기준)", min: 1, max: 40 }, { type: "number", key: "selTo", label: "강조할 줄 번호", min: 1, max: 40 }],
+        [{ key: "search", label: "검색창 글자" }, { key: "subPre", label: "안내 줄 앞부분" }]] },
+    { title: "② 팝업 → 스크롤", durKey: "2",
+      rows: [[{ type: "bool", key: "reverse", label: "목록 거꾸로 (Wan → Seedance)" }, { type: "select", key: "startAt", label: "팝업 시작 위치", options: [["top", "맨 위 (아래로 스크롤)"], ["bottom", "맨 아래 (위로 스크롤)"]] }],
+        [{ type: "number", key: "h1", label: "열린 뒤 멈춤", min: 0, max: 40 }, { type: "number", key: "dS", label: "스크롤 길이", min: 8, max: 120 }]] },
+    { title: "③ 강조 + 끝 유지", durKey: "3",
+      rows: [[{ type: "number", key: "d2", label: "커서 이동 / 네모 그리는 길이", min: 2, max: 40 }, { type: "bool", key: "moveCheck", label: "체크도 옮기기" }],
+        [{ type: "number", key: "boxW", label: "네모 획 두께", min: 2, max: 30 }, { type: "bool", key: "boxGlow", label: "네모 빛 번짐" }, { type: "color", key: "colors.box", label: "네모 색" }],
+        [{ type: "number", key: "d4", label: "끝 유지 (프레임)", min: 0, max: 240 }]] },
+    { title: "색", rows: [[{ type: "color", key: "colors.pop", label: "팝업" }, { type: "color", key: "colors.row", label: "선택 줄" }, { type: "color", key: "colors.hover", label: "마우스 올린 줄" }],
+        [{ type: "color", key: "colors.desc", label: "설명 글자" }, { type: "color", key: "colors.spark", label: "파란 별" }]] },
+  ],
+  durations: { 1: () => T().a, 2: () => T().sE - T().a, 3: () => T().total - T().sE },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T(), list = S.reverse ? models().reverse() : models(), n = list.length, box = S.mode === "box";
+    if (S.keyMode !== "none") { ctx.fillStyle = S.keyMode === "green" ? S.keyBg : S.bg; ctx.fillRect(0, 0, W, H); }
+    const ix = v => { const i = clamp(Math.round(+v) - 1, 0, n - 1); return S.reverse ? n - 1 - i : i; }, iOld = ix(S.selFrom), iNew = ix(S.selTo);
+    const Y = +S.y, ap = t.a ? prog(f, 0, t.a) : 1;
+    const kp = box ? 0 : prog(f, t.kS, t.kE), rowPress = kp > 0 && kp < 1 ? Math.sin(Math.PI * kp) : 0;
+    const selMix = S.moveCheck ? clamp(prog(f, t.xS, t.xE)) : 0;
+    const maxS = Math.max(0, n * ROW - LIST_H), want = clamp((iNew - 2) * ROW, 0, maxS), from = S.startAt === "bottom" ? maxS : 0;
+    const scroll = lerp(from, want, easeInOut(prog(f, t.sS, t.sE)));
+    const rowY = Y + LIST_TOP + iNew * ROW - want;
+    // 커서: 오른쪽 아래에서 들어와 목록 위에 머물다 → 강조할 줄 클릭
+    const restPt = [PX + u(210), Y + LIST_TOP + LIST_H * .62], tgtPt = [PX + u(150), rowY + ROW / 2 + u(3)];
+    const enter = easeOut(prog(f, 2, t.sS)); let cx = lerp(restPt[0] + u(130), restPt[0], enter), cy = lerp(restPt[1] + u(170), restPt[1], enter);
+    if (!box) { const m2 = easeInOut(prog(f, t.mS, t.mE)); cx = lerp(cx, tgtPt[0], m2); cy = lerp(cy, tgtPt[1], m2); }
+    let hoverIdx = -1, hoverA = 0;
+    if (!box && f >= t.a && cy > Y + LIST_TOP && cy < Y + LIST_TOP + LIST_H) { hoverIdx = Math.floor((cy - (Y + LIST_TOP) + scroll) / ROW); hoverA = 1; }
+    ctx.save();
+    if (S.appear === "pop") { const s = lerp(.6, 1, back(ap)); ctx.globalAlpha = clamp(ap * 4); ctx.translate(W / 2, Y + PH / 2); ctx.scale(s, s); ctx.translate(-W / 2, -(Y + PH / 2)); }
+    else if (S.appear === "up") { ctx.globalAlpha = clamp(ap * 3); ctx.translate(0, lerp(H * .3, 0, back(ap))); }
+    popup(Y, list, scroll, iOld, iNew, selMix, hoverIdx, hoverA, { i: iNew, p: rowPress });
+    if (box) { const bp = easeInOut(prog(f, t.bS, t.bE)), o = u(1); boxStroke(PX + u(5) - o, rowY + u(3) - o, PW - u(10) + 2 * o, ROW - u(6) + 2 * o, u(10) + o, bp, S.colors.box, +S.boxW); }
+    ctx.restore();
+    if (!box) { const a = clamp(prog(f, 2, 8)); cursor(cx, cy, 2.3, a, rowPress); }
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
