@@ -35,7 +35,7 @@ const S = {
   keyMode: "solid", bg: "#0c0c0e", keyBg: "#00ff00", appear: "pop",
   mode: "cursor", models: MODELS, selFrom: 2, selTo: 3, reverse: true, startAt: "top", moveCheck: true,
   search: "모델 검색", subPre: "생성에 이용할 모델: ",
-  img: { d: [], g: [], grok: [], ltx: [], pix: [], luma: [], horse: [], wan: [], dot: [] }, icFit: "fill",
+  img: { sel: [] }, icFit: "fill",
   y: 653, boxW: 10, boxGlow: true,
   colors: { pop: "#232326", row: "#323236", hover: "#2b2b2f", iconBg: "#2e2e32", name: "#f3f3f5", desc: "#8e8e94", spark: "#3b8cff", box: "#2ecbff" },
   a0: 10, h1: 8, dS: 44, d2: 12, d4: 30,
@@ -124,7 +124,7 @@ function popup(y, list, scroll, selOld, selNew, selMix, hoverIdx, hoverA, pressR
     if (bgA > 0) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = bgA; ctx.fillStyle = c.row; ctx.fill(); ctx.restore(); }
     if (i === pressRow.i && pressRow.p > 0) { E.rr(PX + u(5), ry + u(3), PW - u(10), ROW - u(6), u(10)); ctx.save(); ctx.globalAlpha = pressRow.p * .07; ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore(); }
     E.rr(PX + u(14), ry + u(12), u(33), u(33), u(8)); ctx.fillStyle = c.iconBg; ctx.fill();
-    const icImg = U.img(S, "img." + m.icon);
+    const icImg = i === selNew ? U.img(S, "img.sel") : null;
     if (icImg) { const pad = S.icFit === "pad" ? u(5) : 0; ctx.save(); E.rr(PX + u(14), ry + u(12), u(33), u(33), u(8)); ctx.clip(); const bw = u(33) - pad * 2, iw0 = icImg.naturalWidth || icImg.width, ih0 = icImg.naturalHeight || icImg.height, k = (pad ? Math.min : Math.max)(bw / iw0, bw / ih0); ctx.drawImage(icImg, PX + u(30.5) - iw0 * k / 2, ry + u(28.5) - ih0 * k / 2, iw0 * k, ih0 * k); ctx.restore(); }
     else icon(m.icon, PX + u(30.5), ry + u(28.5), u(33));
     ctx.font = `600 ${u(12.4)}px ${E.SANS}`; ctx.fillStyle = c.name; const nx = PX + u(57), nameMax = PW - u(57) - u(48);
@@ -153,12 +153,8 @@ E.start({
       rows: [[{ type: "textarea", key: "models", label: "모델 목록" }],
         [{ type: "number", key: "selFrom", label: "처음 선택된 줄 번호 (목록 칸 기준)", min: 1, max: 40 }, { type: "number", key: "selTo", label: "강조할 줄 번호", min: 1, max: 40 }],
         [{ key: "search", label: "검색창 글자" }, { key: "subPre", label: "안내 줄 앞부분" }]] },
-    { title: "모델 아이콘 이미지", hint: "넣은 이미지가 그 회사 모델 줄 아이콘에 모두 들어가요. 비워두면 기본 도형 아이콘이 나와요. 정사각형 로고 이미지가 가장 잘 맞아요.",
-      rows: [[{ type: "images", key: "img.d", label: "Dreamina (Seedance)", max: 1 }, { type: "images", key: "img.g", label: "Google (Gemini·Veo)", max: 1 }],
-        [{ type: "images", key: "img.grok", label: "Grok", max: 1 }, { type: "images", key: "img.ltx", label: "LTX", max: 1 }],
-        [{ type: "images", key: "img.pix", label: "PixVerse", max: 1 }, { type: "images", key: "img.luma", label: "Luma", max: 1 }],
-        [{ type: "images", key: "img.horse", label: "HappyHorse", max: 1 }, { type: "images", key: "img.wan", label: "Wan", max: 1 }],
-        [{ type: "images", key: "img.dot", label: "그 밖의 모델", max: 1 }, { type: "select", key: "icFit", label: "이미지 넣는 방식", options: [["fill", "칸에 꽉 채움"], ["pad", "안쪽 여백 두고"]] }]] },
+    { title: "강조할 모델 아이콘", hint: "여기 넣은 이미지는 강조(클릭)할 줄의 아이콘에만 들어가요. 다른 모델 아이콘은 그대로예요. 비워두면 기본 아이콘이 나와요.",
+      rows: [[{ type: "images", key: "img.sel", label: "아이콘 이미지", max: 1 }, { type: "select", key: "icFit", label: "이미지 넣는 방식", options: [["fill", "칸에 꽉 채움"], ["pad", "안쪽 여백 두고"]] }]] },
     { title: "② 팝업 → 스크롤", durKey: "2",
       rows: [[{ type: "bool", key: "reverse", label: "목록 거꾸로 (Wan → Seedance)" }, { type: "select", key: "startAt", label: "팝업 시작 위치", options: [["top", "맨 위 (아래로 스크롤)"], ["bottom", "맨 아래 (위로 스크롤)"]] }],
         [{ type: "number", key: "h1", label: "열린 뒤 멈춤", min: 0, max: 40 }, { type: "number", key: "dS", label: "스크롤 길이", min: 8, max: 120 }]] },
