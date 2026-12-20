@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>모션 27</title>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script src="engine.js"></script><script src="common.js"></script><script src="flowlink.js"></script></head>
+<body>
+<script>
+const E = Engine, U = U04, I = U04.icons; let ctx;
+const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
+const FILE = "motion27", TITLE = "모션 27 · Nano Banana 3 이미지 → HappyWan 동영상 플로우",
+  INTRO = "캔버스 위에 '이미지 1' 노드와 프롬프트 창이 떠요. 프롬프트가 타이핑되고 커서가 생성 버튼을 누르면 Nano Banana 3로 이미지가 생성돼요. 이어서 파란 빛 연결선이 아래 '동영상 1' 노드로 내려가요. HappyWan 프롬프트 창에 방금 만든 이미지가 참조로 붙고, 타이핑 → 생성 버튼 → 동영상이 생성돼 재생돼요. 결과 이미지·영상과 모델 로고는 직접 넣을 수 있어요 (비우면 기본 그림).";
+
+const S = {
+  keyMode: "solid", bg: "#0d0d0d", keyBg: "#00ff00", scale: 1, showDots: true, follow: true,
+  img: { res1: [], res2: [], logo1: [], logo2: [] }, aspect: "16:9",
+  name1: "이미지 1", model1: "Nano Banana 3", opt1: "16:9 · 2K",
+  prompt1: "햇살이 드는 카페 창가에 앉아 웃고 있는 여자, 따뜻한 필름 사진 느낌",
+  name2: "동영상 1", model2: "HappyWan", opt2: "16:9 · 5초",
+  prompt2: "카메라가 천천히 다가가고, 머리카락이 바람에 살랑거려요",
+  hint: "만들고 싶은 장면을 설명해 주세요", genText: "생성 중", showThumb: true, showCursor: true, vidSec: 5,
+  flowLoop: true, flowSec: 2.2,
+  colors: { label: "#8a8a8a", node: "#1b1b1b", node2: "#151515", frame: "#4a4a4a", glow: "#1e8fff", dot: "#1e1e1e", shimmer: "#333333",
+    bar: "#1c1c1e", chip: "#2a2a2d", text: "#ececec", hint: "#6e6e72", btn: "#2f9bff", banana: "#ffd43b", wan1: "#7a5cff", wan2: "#29c2ff" },
+  d1: 30, g1: 34, dL: 18, d2: 30, g2: 40, d5: 36,
+};
+
+// ---------- 타이밍 ----------
+const T = () => {
+  const a = 12, ty0 = a, ty1 = ty0 + +S.d1, c1 = ty1 + 10, g0 = c1 + 3, g1 = g0 + +S.g1, e1 = g1 + 6;
+  const l0 = e1 + 4, l1 = l0 + +S.dL, n2 = l1 - 6, e2 = l1 + 6;
+  const ty2 = e2 + 4, ty3 = ty2 + +S.d2, c2 = ty3 + 10, g2 = c2 + 3, g3 = g2 + +S.g2, e3 = g3 + 4;
+  return { a, ty0, ty1, c1, g0, g1, e1, l0, l1, n2, e2, ty2, ty3, c2, g2, g3, e3, total: e3 + +S.d5 };
+};
+
+// ---------- 배치 (장면 좌표, 가운데 x = 0) ----------
+const BW = 1000, BH = 214, GAP = 26, LBL = 56;
+function ratio() { const im = U.img(S, "img.res1"); if (im) return im.naturalWidth / im.naturalHeight; const [a, b] = String(S.aspect).split(":").map(Number); return a / b || 16 / 9; }
+function layout() {
+  const r = ratio(); let mw = BW, mh = BW / r; if (mh > 820) { mh = 820; mw = mh * r; }
+  const m1 = { x: -mw / 2, y: LBL, w: mw, h: mh }, b1 = { x: -BW / 2, y: m1.y + mh + GAP, w: BW, h: BH };
+  const m2 = { x: -mw / 2, y: b1.y + BH + 150 + LBL, w: mw, h: mh }, b2 = { x: -BW / 2, y: m2.y + mh + GAP, w: BW, h: BH };
+  return { m1, b1, m2, b2, bottom: b2.y + BH };
+}
+
+// ---------- 그리기 도구 ----------
+const btnPos = b => [b.x + b.w - 58, b.y + b.h - 52];
+function pop(o, p, fn) { if (p <= 0) return; const cx = o.x + o.w / 2, cy = o.y + o.h / 2, s = lerp(.9, 1, back(p)); ctx.save(); ctx.globalAlpha *= clamp(p * 1.8); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy); fn(); ctx.restore(); }
+function label(kind, text, x, y) {
+  (kind === "video" ? I.video : I.image)(x + 15, y, 32, S.colors.label, 1.7);
+  ctx.fillStyle = S.colors.label; ctx.font = `500 30px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(text, x + 46, y + 1);
+}
+// 기본 그림 (결과를 안 넣었을 때): 노을 언덕. mt 가 커질수록 해가 오르고 언덕이 흘러감
+function art(x, y, w, h, r, mt) {
+  ctx.save(); E.rr(x, y, w, h, r); ctx.clip();
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#262a6b"); g.addColorStop(.55, "#c0598a"); g.addColorStop(1, "#ffb56b"); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const sx = x + w * .66, sy = y + h * (.55 - .06 * Math.min(mt, 4) / 4), sr = h * .13;
+  const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 3.2); sg.addColorStop(0, "rgba(255,230,170,.9)"); sg.addColorStop(.35, "rgba(255,200,140,.32)"); sg.addColorStop(1, "rgba(255,200,140,0)"); ctx.fillStyle = sg; ctx.fillRect(x, y, w, h);
+  ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fillStyle = "#ffe7b0"; ctx.fill();
+  const hill = (base, amp, freq, shift, col) => { ctx.beginPath(); ctx.moveTo(x, y + h); for (let i = 0; i <= 48; i++) { const q = i / 48; ctx.lineTo(x + w * q, y + h * base + Math.sin(q * Math.PI * freq + shift) * h * amp); } ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+  hill(.68, .05, 3, mt * .5, "#5a2f6e"); hill(.81, .06, 2.2, 1.3 + mt * 1.2, "#2b1840");
+  ctx.restore();
+}
+function emptyNode(o, kind) {
+  const g = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h); g.addColorStop(0, S.colors.node); g.addColorStop(1, S.colors.node2);
+  E.rr(o.x, o.y, o.w, o.h, 10); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.05)"; ctx.lineWidth = 2; ctx.stroke();
+  (kind === "video" ? I.video : I.image)(o.x + o.w / 2, o.y + o.h / 2, 34, "#6e6e6e", 1.5);
+}
+// 결과 그림 (1 = 이미지, 2 = 동영상). 동영상 칸에 결과가 없으면 이미지 결과를 천천히 확대해서 움직이는 느낌
+function media(o, which, mt, zoom = 1) {
+  const r1 = U.img(S, "img.res1"), r2 = U.img(S, "img.res2");
+  if (which === 1) { if (r1) U.photo(r1, o.x, o.y, o.w, o.h, 10, S.colors.node, zoom); else art(o.x, o.y, o.w, o.h, 10, 0); return; }
+  if (r2) U.photo(r2, o.x, o.y, o.w, o.h, 10, S.colors.node, r2.isVideo ? zoom : zoom * lerp(1, 1.08, clamp(mt / 6)));
+  else if (r1) U.photo(r1, o.x, o.y, o.w, o.h, 10, S.colors.node, zoom * lerp(1, 1.1, clamp(mt / 6)));
+  else art(o.x, o.y, o.w, o.h, 10, mt);
+}
+function resultNode(o, which, f, g0, g1) {
+  const kind = which === 1 ? "image" : "video";
+  if (f < g0) return emptyNode(o, kind);
+  const rv = easeInOut(prog(f, lerp(g0, g1, .72), g1)), mt = Math.max(0, (f - g1) / FPS);
+  if (rv < 1) { emptyNode(o, kind); ctx.save(); E.rr(o.x, o.y, o.w, o.h, 10); ctx.clip(); const sw = o.w * .6, sx = o.x - sw + ((f - g0) * 30 % (o.w + sw * 2));
+    const gr = ctx.createLinearGradient(sx, 0, sx + sw, 0); gr.addColorStop(0, E.hexA(S.colors.shimmer, 0)); gr.addColorStop(.5, E.hexA(S.colors.shimmer, 1)); gr.addColorStop(1, E.hexA(S.colors.shimmer, 0)); ctx.fillStyle = gr; ctx.fillRect(o.x, o.y, o.w, o.h); ctx.restore();
+    const pct = Math.min(99, Math.round(easeOut(prog(f, g0, lerp(g0, g1, .72))) * 99)); ctx.fillStyle = "#cfcfcf"; ctx.font = `500 28px ${E.SANS}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(`${S.genText} ${pct}%`, o.x + o.w / 2, o.y + o.h / 2 + 50); ctx.textAlign = "left"; }
+  if (rv > 0) { ctx.save(); ctx.globalAlpha *= rv; const bl = (1 - rv) * 18; if (bl > .5) ctx.filter = `blur(${bl}px)`; media(o, which, mt, lerp(1.06, 1, rv)); ctx.restore(); ctx.filter = "none"; }
+  if (which === 2 && rv > 0) playBar(o, mt, rv);
+}
+// 동영상 재생 표시: 아래 그라데이션 + ▶ + 진행 막대 + 시간
+function playBar(o, mt, a) {
+  const dur = Math.max(1, +S.vidSec || 5), cur = mt % dur, hh = 92;
+  ctx.save(); ctx.globalAlpha *= a; E.rr(o.x, o.y, o.w, o.h, 10); ctx.clip();
+  const g = ctx.createLinearGradient(0, o.y + o.h - hh * 1.6, 0, o.y + o.h); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.6)"); ctx.fillStyle = g; ctx.fillRect(o.x, o.y + o.h - hh * 1.6, o.w, hh * 1.6);
+  const by = o.y + o.h - 44, x0 = o.x + 84, x1 = o.x + o.w - 190;
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(o.x + 34, by - 15); ctx.lineTo(o.x + 58, by); ctx.lineTo(o.x + 34, by + 15); ctx.closePath(); ctx.fill();
+  E.rr(x0, by - 4, x1 - x0, 8, 4); ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.fill();
+  const px = lerp(x0, x1, cur / dur); E.rr(x0, by - 4, px - x0, 8, 4); ctx.fillStyle = "#fff"; ctx.fill(); ctx.beginPath(); ctx.arc(px, by, 10, 0, 7); ctx.fill();
+  const tt = s => "00:0" + Math.floor(s); ctx.font = `500 24px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.textAlign = "right"; ctx.fillText(`${tt(cur)} / ${tt(dur)}`, o.x + o.w - 30, by + 1); ctx.textAlign = "left";
+  ctx.restore();
+}
+// 모델 로고 (기본: 1 = 바나나, 2 = 물결 W)
+function logo(which, x, y, s) {
+  const im = U.img(S, which === 1 ? "img.logo1" : "img.logo2");
+  if (im) { U.photo(im, x - s / 2, y - s / 2, s, s, s * .26); return; }
+  ctx.save(); ctx.translate(x, y);
+  if (which === 1) {
+    E.rr(-s / 2, -s / 2, s, s, s * .26); ctx.fillStyle = "#3a3320"; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -s * .3, s * .46, Math.PI * .08, Math.PI * .92); ctx.arc(0, -s * .62, s * .56, Math.PI * .78, Math.PI * .22, true); ctx.closePath(); ctx.fillStyle = S.colors.banana; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(s * .33, -s * .12); ctx.lineTo(s * .4, -s * .26); ctx.strokeStyle = "#8a6a2a"; ctx.lineWidth = s * .08; ctx.lineCap = "round"; ctx.stroke();
+  } else {
+    const g = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2); g.addColorStop(0, S.colors.wan1); g.addColorStop(1, S.colors.wan2);
+    E.rr(-s / 2, -s / 2, s, s, s * .26); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-s * .3, -s * .16); ctx.lineTo(-s * .15, s * .2); ctx.lineTo(0, -s * .08); ctx.lineTo(s * .15, s * .2); ctx.lineTo(s * .3, -s * .16);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = s * .1; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
+  }
+  ctx.restore();
+}
+// 줄바꿈 (전체 문장 기준, 띄어쓰기에서 끊음) → [{text, start}]
+function wrapLines(text, maxW) {
+  const ch = Array.from(String(text)), out = []; let line = "", start = 0;
+  for (let i = 0; i < ch.length; i++) {
+    const t = line + ch[i];
+    if (line && ctx.measureText(t).width > maxW) {
+      const sp = line.lastIndexOf(" ");
+      if (sp > 0 && ch[i] !== " ") { const keep = line.slice(0, sp + 1); out.push({ text: keep, start }); start += Array.from(keep).length; line = line.slice(sp + 1) + ch[i]; }
+      else { out.push({ text: line, start }); start += Array.from(line).length; line = ch[i] === " " ? "" : ch[i]; if (ch[i] === " ") start++; }
+    } else line = t;
+  }
+  out.push({ text: line, start }); return out;
+}
+// 프롬프트 창
+function bar(o, which, f, t, appear, out, press) {
+  if (appear <= 0 || out >= 1) return;
+  const c = S.colors, cx = o.x + o.w / 2, s = lerp(.92, 1, back(appear)) * lerp(1, .96, out);
+  ctx.save(); ctx.globalAlpha *= clamp(appear * 1.6) * (1 - out); ctx.translate(cx, o.y + lerp(0, 24, out)); ctx.scale(s, s); ctx.translate(-cx, -o.y);
+  U.shadow(S, () => { E.rr(o.x, o.y, o.w, o.h, 30); ctx.fillStyle = c.bar; ctx.fill(); }, 40, 14, "rgba(0,0,0,.5)");
+  E.rr(o.x, o.y, o.w, o.h, 30); ctx.fillStyle = c.bar; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.lineWidth = 2; ctx.stroke();
+  // 참조 이미지 (동영상 창): 방금 만든 이미지가 붙음
+  let px = o.x + 32;
+  if (which === 2 && S.showThumb) {
+    const ta = easeOut(prog(f, t.n2 + 6, t.n2 + 16)), ts = 78;
+    if (ta > 0) { ctx.save(); ctx.globalAlpha *= ta; const tx = o.x + 28, ty = o.y + 26, k = lerp(.6, 1, back(ta)); ctx.translate(tx + ts / 2, ty + ts / 2); ctx.scale(k, k); ctx.translate(-tx - ts / 2, -ty - ts / 2);
+      const r1 = U.img(S, "img.res1"); if (r1) U.photo(r1, tx, ty, ts, ts, 12); else art(tx, ty, ts, ts, 12, 0);
+      E.rr(tx, ty, ts, ts, 12); ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
+    px += ts + 18;
+  }
+  // 프롬프트 타이핑
+  const txt = which === 1 ? S.prompt1 : S.prompt2, a0 = which === 1 ? t.ty0 : t.ty2, a1 = which === 1 ? t.ty1 : t.ty3, cl = which === 1 ? t.c1 : t.c2;
+  const font = `400 33px ${E.SANS}`; ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  const n = U.typedCount(String(txt), prog(f, a0, a1)), lines = wrapLines(txt, o.x + o.w - 32 - px).slice(0, 2);
+  if (n === 0) { ctx.fillStyle = c.hint; ctx.fillText(S.hint, px, o.y + 52); }
+  let cx2 = px, cy2 = o.y + 52;
+  lines.forEach((L, i) => { const ly = o.y + 52 + i * 46, vis = Array.from(L.text).slice(0, clamp(n - L.start, 0, 999)).join("");
+    if (!vis) return; ctx.fillStyle = c.text; ctx.fillText(vis, px, ly); cx2 = px + ctx.measureText(vis).width; cy2 = ly; });
+  if (f >= a0 - 6 && f < cl && Math.floor(f / 8) % 2 === 0) { ctx.fillStyle = c.btn; ctx.fillRect(n === 0 ? px - 2 : cx2 + 3, cy2 - 20, 3, 40); }
+  // 아래 줄: 모델 칩 + 옵션 칩 + 생성 버튼
+  const cy = o.y + o.h - 52, chH = 58; let x = o.x + 24;
+  const model = which === 1 ? S.model1 : S.model2, opt = which === 1 ? S.opt1 : S.opt2;
+  ctx.font = `600 27px ${E.SANS}`; const mw = 16 + 32 + 12 + ctx.measureText(model).width + 12 + 20 + 18;
+  E.rr(x, cy - chH / 2, mw, chH, chH / 2); ctx.fillStyle = c.chip; ctx.fill();
+  logo(which, x + 16 + 16, cy, 32); ctx.fillStyle = c.text; ctx.fillText(model, x + 16 + 32 + 12, cy + 1); I.chevron(x + mw - 28, cy + 1, 22, "#9a9a9e", 2.2); x += mw + 12;
+  if (opt) { ctx.font = `500 26px ${E.SANS}`; const ow = ctx.measureText(opt).width + 40; E.rr(x, cy - chH / 2, ow, chH, chH / 2); ctx.fillStyle = c.chip; ctx.fill(); ctx.fillStyle = "#bdbdc2"; ctx.fillText(opt, x + 20, cy + 1); }
+  const [bx, by] = btnPos(o), ready = clamp(n / Math.max(1, Array.from(String(txt)).length)), bs = 1 - .12 * press, gen = f >= cl ? easeOut(prog(f, cl, cl + 6)) : 0;
+  ctx.save(); ctx.translate(bx, by); ctx.scale(bs, bs); ctx.globalAlpha *= lerp(.4, 1, ready >= 1 ? 1 : .2);
+  ctx.beginPath(); ctx.arc(0, 0, 34, 0, 7); ctx.fillStyle = c.btn; ctx.fill();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (gen > 0 && f < (which === 1 ? t.g1 : t.g3)) { ctx.fillStyle = "#fff"; E.rr(-10, -10, 20, 20, 4); ctx.fill(); }
+  else { ctx.beginPath(); ctx.moveTo(0, 13); ctx.lineTo(0, -13); ctx.moveTo(-11, -2); ctx.lineTo(0, -13); ctx.lineTo(11, -2); ctx.stroke(); }
+  ctx.restore();
+  ctx.restore();
+}
+
+function scene(f, t, L) {
+  const c = S.colors, { m1, b1, m2, b2 } = L;
+  // 연결선 (뒤에 깔림)
+  const y0 = m1.y + m1.h + 10, portY = m2.y - LBL - 20, d = portY - 18 - y0;
+  const lp = easeInOut(prog(f, t.l0, t.l1));
+  if (lp > 0) FlowLink.draw(ctx, [0, y0, 0, y0 + d * .35, 0, portY - 18 - d * .35, 0, portY - 18], lp, { color: c.glow, width: 4, f, fps: FPS, loop: S.flowLoop, sec: S.flowSec, done: t.l1, scale: 1.4 });
+  if (f >= t.l1) { ctx.strokeStyle = E.hexA(c.glow, .85); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, portY + 18); ctx.lineTo(0, m2.y - 4); ctx.stroke(); }
+  if (lp > 0) { ctx.beginPath(); ctx.arc(0, y0, 7, 0, 7); ctx.fillStyle = c.glow; ctx.fill(); }
+  FlowLink.port(ctx, 0, portY, 18, easeOut(prog(f, t.l1 - 4, t.l1 + 4)), U.green(S) ? S.keyBg : S.bg);
+  // 노드 1
+  pop(m1, prog(f, 0, 12), () => {
+    label("image", S.name1, m1.x, m1.y - 30); resultNode(m1, 1, f, t.g0, t.g1);
+    const sa = easeOut(prog(f, 6, 14)) * (1 - easeOut(prog(f, t.e1, t.e1 + 8)));
+    if (sa > 0) { ctx.save(); ctx.globalAlpha *= sa; E.rr(m1.x - 9, m1.y - 9, m1.w + 18, m1.h + 18, 16); ctx.strokeStyle = c.frame; ctx.lineWidth = 3.4; ctx.stroke(); ctx.restore(); }
+  });
+  // 노드 2
+  pop(m2, prog(f, t.n2, t.n2 + 12), () => {
+    label("video", S.name2, m2.x, m2.y - 30); resultNode(m2, 2, f, t.g2, t.g3);
+    const sa = easeOut(prog(f, t.n2 + 8, t.n2 + 16));
+    if (sa > 0) { ctx.save(); ctx.globalAlpha *= sa; E.rr(m2.x - 9, m2.y - 9, m2.w + 18, m2.h + 18, 16); ctx.strokeStyle = c.frame; ctx.lineWidth = 3.4; ctx.stroke(); ctx.restore(); }
+  });
+  const pr = a => { const q = prog(f, a - 2, a + 6); return q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0; };
+  bar(b1, 1, f, t, prog(f, 4, 16), easeIn(prog(f, t.e1, t.e1 + 10)), pr(t.c1));
+  bar(b2, 2, f, t, prog(f, t.n2 + 2, t.n2 + 14), 0, pr(t.c2));
+}
+
+E.start({
+  title: TITLE, group: "릴스04 템플릿", file: FILE, state: S, alpha: true, intro: INTRO,
+  sections: [
+    { title: "공통", rows: [...U.bgRows, [{ type: "number", key: "scale", label: "크기 배율", min: .5, max: 1.3 }, { type: "bool", key: "showDots", label: "점 격자" }],
+      [{ type: "bool", key: "follow", label: "카메라가 따라 내려가기" }, { type: "bool", key: "showCursor", label: "커서 보이기" }],
+      [{ type: "select", key: "aspect", label: "그림 비율 (결과 이미지를 넣으면 그 비율)", options: [["16:9", "16:9"], ["4:3", "4:3"], ["1:1", "1:1"], ["3:4", "3:4"], ["9:16", "9:16"]] }]] },
+    { title: "① 이미지 생성 (Nano Banana 3)", durKey: "1", hint: "프롬프트가 타이핑되고 커서가 생성 버튼을 누르면 '생성 중 %' 뒤에 이미지가 드러나요. 결과를 비우면 기본 노을 그림이 나와요.",
+      rows: [[{ type: "images", key: "img.res1", label: "이미지 결과", max: 1 }, { type: "images", key: "img.logo1", label: "모델 로고 (비우면 바나나)", max: 1 }],
+        [{ key: "name1", label: "노드 이름" }, { key: "model1", label: "모델 이름" }, { key: "opt1", label: "옵션 칩 (비우면 숨김)" }],
+        [{ type: "textarea", key: "prompt1", label: "프롬프트" }],
+        [{ key: "hint", label: "빈 입력창 안내 글자" }, { key: "genText", label: "생성 중 글자" }],
+        [{ type: "number", key: "d1", label: "타이핑 (프레임)", min: 6, max: 150 }, { type: "number", key: "g1", label: "생성 (프레임)", min: 10, max: 150 }]] },
+    { title: "② 연결선", durKey: "2",
+      rows: [[{ type: "bool", key: "flowLoop", label: "연결 뒤에도 빛이 계속 흐름" }, { type: "number", key: "flowSec", label: "빛 한 바퀴 (초)", min: .5, max: 8 }],
+        [{ type: "number", key: "dL", label: "선 그리기 (프레임)", min: 6, max: 60 }, { type: "color", key: "colors.glow", label: "빛 선" }]] },
+    { title: "③ 동영상 생성 (HappyWan)", durKey: "3", hint: "동영상 결과에는 영상 파일도 넣을 수 있어요. 비우면 이미지 결과(또는 기본 그림)가 천천히 움직이며 재생 막대가 흘러요.",
+      rows: [[{ type: "images", key: "img.res2", label: "동영상 결과 (영상 가능)", max: 1, video: true }, { type: "images", key: "img.logo2", label: "모델 로고 (비우면 W)", max: 1 }],
+        [{ key: "name2", label: "노드 이름" }, { key: "model2", label: "모델 이름" }, { key: "opt2", label: "옵션 칩 (비우면 숨김)" }],
+        [{ type: "textarea", key: "prompt2", label: "프롬프트" }],
+        [{ type: "bool", key: "showThumb", label: "입력창에 참조 이미지 붙이기" }, { type: "number", key: "vidSec", label: "재생 막대 길이 (초)", min: 1, max: 9 }],
+        [{ type: "number", key: "d2", label: "타이핑 (프레임)", min: 6, max: 150 }, { type: "number", key: "g2", label: "생성 (프레임)", min: 10, max: 150 }]] },
+    { title: "④ 끝 유지 + 색", durKey: "5",
+      rows: [[{ type: "number", key: "d5", label: "길이 (프레임)", min: 0, max: 200 }],
+        [{ type: "color", key: "colors.btn", label: "생성 버튼" }, { type: "color", key: "colors.bar", label: "입력창" }, { type: "color", key: "colors.chip", label: "칩" }],
+        [{ type: "color", key: "colors.node", label: "빈 노드" }, { type: "color", key: "colors.frame", label: "선택 테두리" }, { type: "color", key: "colors.label", label: "이름 글자" }],
+        [{ type: "color", key: "colors.banana", label: "바나나 로고" }, { type: "color", key: "colors.wan1", label: "W 로고 1" }, { type: "color", key: "colors.wan2", label: "W 로고 2" }]] },
+  ],
+  images: { "img.res1": [], "img.res2": [], "img.logo1": [], "img.logo2": [] },
+  durations: { 1: S => T().e1, 2: S => { const t = T(); return t.e2 - t.e1; }, 3: S => { const t = T(); return t.e3 - t.e2; }, 5: S => +S.d5 },
+  length: () => T().total,
+  render(f) {
+    ctx = E.ctx; const t = T(), L = layout(); U.bg(S);
+    if (S.showDots && !U.green(S)) { ctx.fillStyle = S.colors.dot; for (let y = 24; y < H; y += 48) for (let x = 24; x < W; x += 48) { ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); } }
+    // 카메라: 처음엔 위쪽(이미지 + 입력창)을 가운데, 연결선이 내려가면 전체가 보이게
+    const k = (+S.scale || 1) * Math.min(W * .9 / BW, H * .88 / L.bottom), K = k * lerp(.97, 1, easeOut(prog(f, 0, 16)));
+    const cyA = (L.b1.y + L.b1.h) / 2, cyB = L.bottom / 2, pan = S.follow ? easeInOut(prog(f, t.l0 - 2, t.e2 + 8)) : 1, ocy = lerp(cyA, cyB, pan);
+    const toS = (x, y) => [W / 2 + x * K, H / 2 + (y - ocy) * K];
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(K, K); ctx.translate(0, -ocy); scene(f, t, L); ctx.restore();
+    // 커서
+    if (!S.showCursor) return;
+    const [b1x, b1y] = toS(...btnPos(L.b1)), [b2x, b2y] = toS(...btnPos(L.b2));
+    const pr = a => { const q = prog(f, a - 2, a + 6); return q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0; };
+    const e0 = easeInOut(prog(f, t.ty1 - 16, t.c1 - 2)), r0 = easeInOut(prog(f, t.c1 + 6, t.c1 + 22)), e1 = easeInOut(prog(f, t.ty3 - 16, t.c2 - 2)), r1 = easeInOut(prog(f, t.c2 + 8, t.c2 + 30));
+    if (e0 <= 0) return;
+    let x = lerp(W * .9, b1x, e0), y = lerp(H + 120, b1y, e0);
+    const restX = b1x - 120, restY = Math.min(H - 80, b1y + 200);
+    x = lerp(x, restX, r0); y = lerp(y, restY, r0);
+    if (e1 > 0) { x = lerp(restX, b2x, e1); y = lerp(restY, b2y, e1); }
+    if (r1 > 0) { x = lerp(b2x, W * .92, r1); y = lerp(b2y, H + 120, r1); }
+    U.ripple(b1x, b1y, prog(f, t.c1, t.c1 + 12), "#ffffff", 70); U.ripple(b2x, b2y, prog(f, t.c2, t.c2 + 12), "#ffffff", 70);
+    U.arrow(x, y, 1.9, 1, Math.max(pr(t.c1), pr(t.c2)), U.green(S));
+  },
+});
+</script>
+<a href="index.html" style="position:fixed;left:12px;bottom:12px;z-index:99;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.75);color:#fff;font:600 12.5px -apple-system,sans-serif;text-decoration:none">← 목록</a></body></html>
