@@ -12,14 +12,16 @@ const FILE = "motion27", TITLE = "모션 27 · Nano Banana 3 이미지 → Happy
 const S = {
   keyMode: "solid", bg: "#0d0d0d", keyBg: "#00ff00", scale: 1, showDots: true, follow: true,
   img: { res1: [], res2: [] }, aspect: "16:9",
-  name1: "이미지 1", model1: "Nano Banana 3", opt1: "16:9 · 2K",
+  name1: "이미지 1", items1: "Nano Banana 3 ✦ ⌄\n16:9 · 2K · 1개 이미지 ✦ ⌄\n자동 ⌄\n@", cost1: "18/image", old1: "42/image",
+  hint1: "이미지를 설명하거나 @ 기호를 사용하여 요소를 멘션하세요",
   prompt1: "햇살이 드는 카페 창가에 앉아 웃고 있는 여자, 따뜻한 필름 사진 느낌",
-  name2: "동영상 1", model2: "HappyWan", opt2: "16:9 · 5초",
+  name2: "동영상 1", items2: "HappyWan ✦ ⌄\n9:16 · 720P ✦ · 1 video ⌄\n옴니 레퍼런스 ⌄\n10s ⌄\n@", cost2: "150", old2: "",
+  hint2: "이미지, 동영상, 오디오를 조합하여 최대 70개의 참조를 업로드하거나 @ 기호를 사용하여 요소를 멘션하세요",
   prompt2: "카메라가 천천히 다가가고, 머리카락이 바람에 살랑거려요",
-  hint: "만들고 싶은 장면을 설명해 주세요", genText: "생성 중", showThumb: true, showCursor: true, vidSec: 5,
+  genText: "생성 중", showThumb: true, showCursor: true, vidSec: 5,
   flowLoop: true, flowSec: 2.2,
   colors: { label: "#8a8a8a", node: "#1b1b1b", node2: "#151515", frame: "#4a4a4a", glow: "#1e8fff", dot: "#1e1e1e", shimmer: "#333333",
-    bar: "#1c1c1e", chip: "#2a2a2d", text: "#ececec", hint: "#6e6e72", btn: "#2f9bff" },
+    bar: "#1f1f1f", plus: "#2c2c2c", text: "#ececec", hint: "#77777b", spark: "#3b8cff", btnOn: "#f2f2f2", btnOff: "#3c3c3e" },
   d1: 30, g1: 34, dL: 18, d2: 30, g2: 40, d5: 36,
 };
 
@@ -32,17 +34,17 @@ const T = () => {
 };
 
 // ---------- 배치 (장면 좌표, 가운데 x = 0) ----------
-const BW = 1000, BH = 214, GAP = 26, LBL = 56;
+const BW = 1180, BH = 330, GAP = 26, LBL = 56, NW = 1000;
 function ratio() { const im = U.img(S, "img.res1"); if (im) return im.naturalWidth / im.naturalHeight; const [a, b] = String(S.aspect).split(":").map(Number); return a / b || 16 / 9; }
 function layout() {
-  const r = ratio(); let mw = BW, mh = BW / r; if (mh > 820) { mh = 820; mw = mh * r; }
+  const r = ratio(); let mw = NW, mh = NW / r; if (mh > 820) { mh = 820; mw = mh * r; }
   const m1 = { x: -mw / 2, y: LBL, w: mw, h: mh }, b1 = { x: -BW / 2, y: m1.y + mh + GAP, w: BW, h: BH };
-  const m2 = { x: -mw / 2, y: b1.y + BH + 150 + LBL, w: mw, h: mh }, b2 = { x: -BW / 2, y: m2.y + mh + GAP, w: BW, h: BH };
+  const m2 = { x: -mw / 2, y: b1.y + BH + 100 + LBL, w: mw, h: mh }, b2 = { x: -BW / 2, y: m2.y + mh + GAP, w: BW, h: BH };
   return { m1, b1, m2, b2, bottom: b2.y + BH };
 }
 
 // ---------- 그리기 도구 ----------
-const btnPos = b => [b.x + b.w - 58, b.y + b.h - 52];
+const btnPos = b => [b.x + b.w - 74, b.y + b.h - 66];
 function pop(o, p, fn) { if (p <= 0) return; const cx = o.x + o.w / 2, cy = o.y + o.h / 2, s = lerp(.9, 1, back(p)); ctx.save(); ctx.globalAlpha *= clamp(p * 1.8); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy); fn(); ctx.restore(); }
 function label(kind, text, x, y) {
   (kind === "video" ? I.video : I.image)(x + 15, y, 32, S.colors.label, 1.7);
@@ -107,44 +109,73 @@ function wrapLines(text, maxW) {
   }
   out.push({ text: line, start }); return out;
 }
-// 프롬프트 창
+// 프롬프트 창 (드리미나 입력창 모양): + 칸 → 안내/프롬프트 → 아래 줄 옵션 + 크레딧 + 보내기 버튼
+function parseRow(str) { return String(str).split("\n").map(s => s.trim()).filter(Boolean).map(line => line.split(/(✦|⌄|·|•)/).map(s => s.trim()).filter(Boolean)); }
+const FS = 28, TOK_GAP = 9, GRP_GAP = 30;
+function tokW(tk) { return tk === "✦" ? FS * .95 : tk === "⌄" ? FS * .75 : (tk === "·" || tk === "•") ? 6 : ctx.measureText(tk).width; }
+function groupW(g) { return g.reduce((w, tk, i) => w + tokW(tk) + (i ? TOK_GAP : 0), 0); }
+function drawGroup(g, x, y) {
+  g.forEach((tk, i) => { if (i) x += TOK_GAP; const w = tokW(tk);
+    if (tk === "✦") I.sparkle(x + w / 2, y, w, S.colors.spark);
+    else if (tk === "⌄") I.chevron(x + w / 2, y + 1, w, S.colors.text, 2.2);
+    else if (tk === "·" || tk === "•") { ctx.beginPath(); ctx.arc(x + 3, y + 1, 3.2, 0, 7); ctx.fillStyle = "#5e5e62"; ctx.fill(); }
+    else { ctx.fillStyle = S.colors.text; ctx.fillText(tk, x, y + 1); }
+    x += w; });
+  return x;
+}
+function hintLine(text, x, y) {
+  text.split("@").forEach((p, i) => {
+    if (i) { const bw = ctx.measureText("@").width + 22; x += 4; E.rr(x, y - 25, bw, 50, 12); ctx.fillStyle = "rgba(255,255,255,.03)"; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#d8d8dc"; ctx.fillText("@", x + 11, y + 1); x += bw + 4; }
+    ctx.fillStyle = S.colors.hint; ctx.fillText(p, x, y + 1); x += ctx.measureText(p).width; });
+}
 function bar(o, which, f, t, appear, out, press) {
   if (appear <= 0 || out >= 1) return;
   const c = S.colors, cx = o.x + o.w / 2, s = lerp(.92, 1, back(appear)) * lerp(1, .96, out);
   ctx.save(); ctx.globalAlpha *= clamp(appear * 1.6) * (1 - out); ctx.translate(cx, o.y + lerp(0, 24, out)); ctx.scale(s, s); ctx.translate(-cx, -o.y);
-  U.shadow(S, () => { E.rr(o.x, o.y, o.w, o.h, 30); ctx.fillStyle = c.bar; ctx.fill(); }, 40, 14, "rgba(0,0,0,.5)");
-  E.rr(o.x, o.y, o.w, o.h, 30); ctx.fillStyle = c.bar; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.lineWidth = 2; ctx.stroke();
-  // 참조 이미지 (동영상 창): 방금 만든 이미지가 붙음
-  let px = o.x + 32;
+  U.shadow(S, () => { E.rr(o.x, o.y, o.w, o.h, 40); ctx.fillStyle = c.bar; ctx.fill(); }, 40, 14, "rgba(0,0,0,.5)");
+  E.rr(o.x, o.y, o.w, o.h, 40); ctx.fillStyle = c.bar; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 2; ctx.stroke();
+  // 오른쪽 위 아이콘 (복사 · 크게 보기)
+  const ic = "#7a7a7e", iy = o.y + 52; ctx.save(); ctx.strokeStyle = ic; ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const qx = o.x + o.w - 118; E.rr(qx - 8, iy - 6, 17, 17, 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(qx - 3, iy - 11); ctx.lineTo(qx + 10, iy - 11); ctx.quadraticCurveTo(qx + 14, iy - 11, qx + 14, iy - 7); ctx.lineTo(qx + 14, iy + 5); ctx.stroke();
+  const ex = o.x + o.w - 56; ctx.beginPath(); ctx.moveTo(ex + 3, iy - 3); ctx.lineTo(ex + 12, iy - 12); ctx.moveTo(ex + 5, iy - 12); ctx.lineTo(ex + 12, iy - 12); ctx.lineTo(ex + 12, iy - 5);
+  ctx.moveTo(ex - 3, iy + 3); ctx.lineTo(ex - 12, iy + 12); ctx.moveTo(ex - 12, iy + 5); ctx.lineTo(ex - 12, iy + 12); ctx.lineTo(ex - 5, iy + 12); ctx.stroke(); ctx.restore();
+  // 왼쪽 위: (동영상 창) 참조 이미지 + '+' 칸
+  const PS = 104; let px = o.x + 36; const py = o.y + 36;
   if (which === 2 && S.showThumb) {
-    const ta = easeOut(prog(f, t.n2 + 6, t.n2 + 16)), ts = 78;
-    if (ta > 0) { ctx.save(); ctx.globalAlpha *= ta; const tx = o.x + 28, ty = o.y + 26, k = lerp(.6, 1, back(ta)); ctx.translate(tx + ts / 2, ty + ts / 2); ctx.scale(k, k); ctx.translate(-tx - ts / 2, -ty - ts / 2);
-      const r1 = U.img(S, "img.res1"); if (r1) U.photo(r1, tx, ty, ts, ts, 12); else art(tx, ty, ts, ts, 12, 0);
-      E.rr(tx, ty, ts, ts, 12); ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
-    px += ts + 18;
+    const ta = easeOut(prog(f, t.n2 + 6, t.n2 + 16));
+    if (ta > 0) { ctx.save(); ctx.globalAlpha *= ta; const k = lerp(.6, 1, back(ta)); ctx.translate(px + PS / 2, py + PS / 2); ctx.scale(k, k); ctx.translate(-px - PS / 2, -py - PS / 2);
+      const r1 = U.img(S, "img.res1"); if (r1) U.photo(r1, px, py, PS, PS, 16); else art(px, py, PS, PS, 16, 0);
+      E.rr(px, py, PS, PS, 16); ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
+    px += lerp(0, PS + 16, easeInOut(ta));
   }
-  // 프롬프트 타이핑
-  const txt = which === 1 ? S.prompt1 : S.prompt2, a0 = which === 1 ? t.ty0 : t.ty2, a1 = which === 1 ? t.ty1 : t.ty3, cl = which === 1 ? t.c1 : t.c2;
-  const font = `400 33px ${E.SANS}`; ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "left";
-  const n = U.typedCount(String(txt), prog(f, a0, a1)), lines = wrapLines(txt, o.x + o.w - 32 - px).slice(0, 2);
-  if (n === 0) { ctx.fillStyle = c.hint; ctx.fillText(S.hint, px, o.y + 52); }
-  let cx2 = px, cy2 = o.y + 52;
-  lines.forEach((L, i) => { const ly = o.y + 52 + i * 46, vis = Array.from(L.text).slice(0, clamp(n - L.start, 0, 999)).join("");
-    if (!vis) return; ctx.fillStyle = c.text; ctx.fillText(vis, px, ly); cx2 = px + ctx.measureText(vis).width; cy2 = ly; });
-  if (f >= a0 - 6 && f < cl && Math.floor(f / 8) % 2 === 0) { ctx.fillStyle = c.btn; ctx.fillRect(n === 0 ? px - 2 : cx2 + 3, cy2 - 20, 3, 40); }
-  // 아래 줄: 모델 칩 + 옵션 칩 + 생성 버튼
-  const cy = o.y + o.h - 52, chH = 58; let x = o.x + 24;
-  const model = which === 1 ? S.model1 : S.model2, opt = which === 1 ? S.opt1 : S.opt2;
-  ctx.font = `600 27px ${E.SANS}`; const mw = 24 + ctx.measureText(model).width + 12 + 20 + 18;
-  E.rr(x, cy - chH / 2, mw, chH, chH / 2); ctx.fillStyle = c.chip; ctx.fill();
-  ctx.fillStyle = c.text; ctx.fillText(model, x + 24, cy + 1); I.chevron(x + mw - 28, cy + 1, 22, "#9a9a9e", 2.2); x += mw + 12;
-  if (opt) { ctx.font = `500 26px ${E.SANS}`; const ow = ctx.measureText(opt).width + 40; E.rr(x, cy - chH / 2, ow, chH, chH / 2); ctx.fillStyle = c.chip; ctx.fill(); ctx.fillStyle = "#bdbdc2"; ctx.fillText(opt, x + 20, cy + 1); }
-  const [bx, by] = btnPos(o), ready = clamp(n / Math.max(1, Array.from(String(txt)).length)), bs = 1 - .12 * press, gen = f >= cl ? easeOut(prog(f, cl, cl + 6)) : 0;
-  ctx.save(); ctx.translate(bx, by); ctx.scale(bs, bs); ctx.globalAlpha *= lerp(.4, 1, ready >= 1 ? 1 : .2);
-  ctx.beginPath(); ctx.arc(0, 0, 34, 0, 7); ctx.fillStyle = c.btn; ctx.fill();
-  ctx.strokeStyle = "#fff"; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.lineJoin = "round";
-  if (gen > 0 && f < (which === 1 ? t.g1 : t.g3)) { ctx.fillStyle = "#fff"; E.rr(-10, -10, 20, 20, 4); ctx.fill(); }
-  else { ctx.beginPath(); ctx.moveTo(0, 13); ctx.lineTo(0, -13); ctx.moveTo(-11, -2); ctx.lineTo(0, -13); ctx.lineTo(11, -2); ctx.stroke(); }
+  E.rr(px, py, PS, PS, 16); ctx.fillStyle = c.plus; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.09)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = "#d6d6da"; ctx.lineWidth = 3.2; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(px + PS / 2 - 15, py + PS / 2); ctx.lineTo(px + PS / 2 + 15, py + PS / 2); ctx.moveTo(px + PS / 2, py + PS / 2 - 15); ctx.lineTo(px + PS / 2, py + PS / 2 + 15); ctx.stroke();
+  // 안내 글자 / 프롬프트 타이핑
+  const txt = which === 1 ? S.prompt1 : S.prompt2, hint = which === 1 ? S.hint1 : S.hint2, a0 = which === 1 ? t.ty0 : t.ty2, a1 = which === 1 ? t.ty1 : t.ty3, cl = which === 1 ? t.c1 : t.c2;
+  ctx.font = `400 31px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  const tx = o.x + 36, ty = py + PS + 48, maxW = o.w - 72;
+  const n = U.typedCount(String(txt), prog(f, a0, a1));
+  if (n === 0) wrapLines(hint, maxW - 50).slice(0, 2).forEach((L, i) => hintLine(L.text, tx, ty + i * 50));
+  let cx2 = tx, cy2 = ty;
+  wrapLines(txt, maxW).slice(0, 2).forEach((L, i) => { const ly = ty + i * 46, vis = Array.from(L.text).slice(0, clamp(n - L.start, 0, 999)).join("");
+    if (!vis) return; ctx.fillStyle = c.text; ctx.fillText(vis, tx, ly); cx2 = tx + ctx.measureText(vis).width; cy2 = ly; });
+  if (f >= a0 - 6 && f < cl && Math.floor(f / 8) % 2 === 0) { ctx.fillStyle = c.text; ctx.fillRect(n === 0 ? tx - 2 : cx2 + 3, cy2 - 20, 2.5, 40); }
+  // 아래 줄: 옵션들 + 크레딧 + 보내기 버튼 (넘치면 살짝 줄임)
+  const [bx, by] = btnPos(o), groups = parseRow(which === 1 ? S.items1 : S.items2);
+  const cost = which === 1 ? S.cost1 : S.cost2, old = which === 1 ? S.old1 : S.old2;
+  ctx.font = `500 ${FS}px ${E.SANS}`;
+  const cw = cost ? FS * .8 + 10 + ctx.measureText(cost).width + (old ? 14 + ctx.measureText(old).width : 0) : 0;
+  const rowW = groups.reduce((w, g, i) => w + groupW(g) + (i ? GRP_GAP : 0), 0), x0 = o.x + 40, avail = bx - 40 - 20 - x0 - (cw ? cw + 24 : 0), rs = Math.min(1, avail / Math.max(1, rowW));
+  ctx.save(); ctx.translate(x0, by); ctx.scale(rs, rs); let x = 0; groups.forEach((g, i) => { x = drawGroup(g, x + (i ? GRP_GAP : 0), 0); }); ctx.restore();
+  if (cost) { let x = bx - 40 - 20 - cw; I.sparkle(x + FS * .4, by, FS * .8, "#cfcfd3"); x += FS * .8 + 10; ctx.fillStyle = "#cfcfd3"; ctx.fillText(cost, x, by + 1); x += ctx.measureText(cost).width;
+    if (old) { x += 14; U.strike(old, x, by + 1, "#7a7a7e"); } }
+  const on = n > 0, bs = 1 - .12 * press, gen = f >= cl && f < (which === 1 ? t.g1 : t.g3);
+  ctx.save(); ctx.translate(bx, by); ctx.scale(bs, bs);
+  ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fillStyle = on ? c.btnOn : c.btnOff; ctx.fill();
+  const ac = on ? "#141414" : "#8a8a8e";
+  if (gen) { ctx.fillStyle = ac; E.rr(-11, -11, 22, 22, 4); ctx.fill(); }
+  else { ctx.strokeStyle = ac; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -14); ctx.moveTo(-12, -2); ctx.lineTo(0, -14); ctx.lineTo(12, -2); ctx.stroke(); }
   ctx.restore();
   ctx.restore();
 }
@@ -183,22 +214,26 @@ E.start({
       [{ type: "select", key: "aspect", label: "그림 비율 (결과 이미지를 넣으면 그 비율)", options: [["16:9", "16:9"], ["4:3", "4:3"], ["1:1", "1:1"], ["3:4", "3:4"], ["9:16", "9:16"]] }]] },
     { title: "① 이미지 생성 (Nano Banana 3)", durKey: "1", hint: "프롬프트가 타이핑되고 커서가 생성 버튼을 누르면 '생성 중 %' 뒤에 이미지가 드러나요. 결과를 비우면 기본 노을 그림이 나와요.",
       rows: [[{ type: "images", key: "img.res1", label: "이미지 결과", max: 1 }],
-        [{ key: "name1", label: "노드 이름" }, { key: "model1", label: "모델 이름" }, { key: "opt1", label: "옵션 칩 (비우면 숨김)" }],
-        [{ type: "textarea", key: "prompt1", label: "프롬프트" }],
-        [{ key: "hint", label: "빈 입력창 안내 글자" }, { key: "genText", label: "생성 중 글자" }],
+        [{ key: "name1", label: "노드 이름" }, { key: "genText", label: "생성 중 글자" }],
+        [{ type: "textarea", key: "prompt1", label: "프롬프트" }], [{ key: "hint1", label: "빈 입력창 안내 글자 (@ = 네모 @)" }],
+        [{ type: "textarea", key: "items1", label: "아래 줄 옵션 (줄마다 하나 · ✦ = 파란 별, ⌄ = 화살표, · = 점)" }],
+        [{ key: "cost1", label: "크레딧" }, { key: "old1", label: "줄그은 원래 크레딧 (비우면 숨김)" }],
         [{ type: "number", key: "d1", label: "타이핑 (프레임)", min: 6, max: 150 }, { type: "number", key: "g1", label: "생성 (프레임)", min: 10, max: 150 }]] },
     { title: "② 연결선", durKey: "2",
       rows: [[{ type: "bool", key: "flowLoop", label: "연결 뒤에도 빛이 계속 흐름" }, { type: "number", key: "flowSec", label: "빛 한 바퀴 (초)", min: .5, max: 8 }],
         [{ type: "number", key: "dL", label: "선 그리기 (프레임)", min: 6, max: 60 }, { type: "color", key: "colors.glow", label: "빛 선" }]] },
     { title: "③ 동영상 생성 (HappyWan)", durKey: "3", hint: "동영상 결과에는 영상 파일도 넣을 수 있어요. 비우면 이미지 결과(또는 기본 그림)가 천천히 움직이며 재생 막대가 흘러요.",
       rows: [[{ type: "images", key: "img.res2", label: "동영상 결과 (영상 가능)", max: 1, video: true }],
-        [{ key: "name2", label: "노드 이름" }, { key: "model2", label: "모델 이름" }, { key: "opt2", label: "옵션 칩 (비우면 숨김)" }],
-        [{ type: "textarea", key: "prompt2", label: "프롬프트" }],
+        [{ key: "name2", label: "노드 이름" }],
+        [{ type: "textarea", key: "prompt2", label: "프롬프트" }], [{ key: "hint2", label: "빈 입력창 안내 글자 (@ = 네모 @)" }],
+        [{ type: "textarea", key: "items2", label: "아래 줄 옵션 (줄마다 하나 · ✦ = 파란 별, ⌄ = 화살표, · = 점)" }],
+        [{ key: "cost2", label: "크레딧" }, { key: "old2", label: "줄그은 원래 크레딧 (비우면 숨김)" }],
         [{ type: "bool", key: "showThumb", label: "입력창에 참조 이미지 붙이기" }, { type: "number", key: "vidSec", label: "재생 막대 길이 (초)", min: 1, max: 9 }],
         [{ type: "number", key: "d2", label: "타이핑 (프레임)", min: 6, max: 150 }, { type: "number", key: "g2", label: "생성 (프레임)", min: 10, max: 150 }]] },
     { title: "④ 끝 유지 + 색", durKey: "5",
       rows: [[{ type: "number", key: "d5", label: "길이 (프레임)", min: 0, max: 200 }],
-        [{ type: "color", key: "colors.btn", label: "생성 버튼" }, { type: "color", key: "colors.bar", label: "입력창" }, { type: "color", key: "colors.chip", label: "칩" }],
+        [{ type: "color", key: "colors.bar", label: "입력창" }, { type: "color", key: "colors.plus", label: "+ 칸" }, { type: "color", key: "colors.spark", label: "파란 별" }],
+        [{ type: "color", key: "colors.btnOn", label: "보내기 버튼 (켜짐)" }, { type: "color", key: "colors.btnOff", label: "보내기 버튼 (꺼짐)" }],
         [{ type: "color", key: "colors.node", label: "빈 노드" }, { type: "color", key: "colors.frame", label: "선택 테두리" }, { type: "color", key: "colors.label", label: "이름 글자" }] ] },
   ],
   images: { "img.res1": [], "img.res2": [] },
