@@ -14,7 +14,7 @@ const S = {
   img: { res1: [], res2: [] }, aspect: "16:9",
   name1: "이미지 1", items1: "Nano Banana 3 ✦ ⌄\n16:9 · 2K · 1개 이미지 ✦ ⌄\n자동 ⌄\n@", cost1: "18/image", old1: "42/image",
   hint1: "이미지를 설명하거나 @ 기호를 사용하여 요소를 멘션하세요",
-  prompt1: "햇살이 드는 카페 창가에 앉아 웃고 있는 여자, 따뜻한 필름 사진 느낌",
+  prompt1: "햇살이 드는 카페 창가에 앉아 웃고 있는 여자, 따뜻한 필름 사진 느낌, 부드러운 역광과 얕은 심도로 담아줘",
   name2: "동영상 1", items2: "HappyWan ✦ ⌄\n9:16 · 720P ✦ · 1 video ⌄\n옴니 레퍼런스 ⌄\n10s ⌄\n@", cost2: "150", old2: "",
   hint2: "이미지, 동영상, 오디오를 조합하여 최대 70개의 참조를 업로드하거나 @ 기호를 사용하여 요소를 멘션하세요",
   prompt2: "카메라가 천천히 다가가고, 머리카락이 바람에 살랑거려요",
@@ -34,13 +34,15 @@ const T = () => {
 };
 
 // ---------- 배치 (장면 좌표, 가운데 x = 0) ----------
-const BW = 1180, BH = 330, GAP = 26, LBL = 56, NW = 1000;
+const BW = 1340, BH = 360, GAP = 26, LBL = 56, NW = 1000, LH = 52, MAXL = 3, LINK = 230;
 function ratio() { const im = U.img(S, "img.res1"); if (im) return im.naturalWidth / im.naturalHeight; const [a, b] = String(S.aspect).split(":").map(Number); return a / b || 16 / 9; }
 function layout() {
   const r = ratio(); let mw = NW, mh = NW / r; if (mh > 820) { mh = 820; mw = mh * r; }
   const m1 = { x: -mw / 2, y: LBL, w: mw, h: mh }, b1 = { x: -BW / 2, y: m1.y + mh + GAP, w: BW, h: BH };
-  const m2 = { x: -mw / 2, y: b1.y + BH + 100 + LBL, w: mw, h: mh }, b2 = { x: -BW / 2, y: m2.y + mh + GAP, w: BW, h: BH };
-  return { m1, b1, m2, b2, bottom: b2.y + BH };
+  // 동영상 노드는 이미지 노드 바로 아래 (입력창 1은 동영상 노드가 뜨기 전에 사라지니 겹쳐도 됨)
+  const m2 = { x: -mw / 2, y: m1.y + mh + LINK, w: mw, h: mh }, b2 = { x: -BW / 2, y: m2.y + mh + GAP, w: BW, h: BH };
+  const h1 = BH + (maxLines(1) - 1) * LH, h2 = BH + (maxLines(2) - 1) * LH;
+  return { m1, b1, m2, b2, top1: b1.y + h1, bottom: b2.y + h2 };
 }
 
 // ---------- 그리기 도구 ----------
@@ -109,9 +111,22 @@ function wrapLines(text, maxW) {
   }
   out.push({ text: line, start }); return out;
 }
+// 입력창 높이: 프롬프트(또는 안내 글자)가 두 줄, 세 줄로 넘어가면 아래로 늘어남 (5프레임에 걸쳐 부드럽게)
+function promptInfo(which) { return which === 1 ? [S.prompt1, S.hint1] : [S.prompt2, S.hint2]; }
+function lineCount(which, n) {
+  const [txt, hint] = promptInfo(which), maxW = BW - 72; ctx.font = `400 34px ${E.SANS}`;
+  if (n === 0) return Math.min(MAXL, wrapLines(hint, maxW - 50).length);
+  return Math.max(1, wrapLines(txt, maxW).slice(0, MAXL).filter(L => n > L.start).length);
+}
+function maxLines(which) { const [txt] = promptInfo(which); return Math.max(lineCount(which, 0), lineCount(which, Array.from(String(txt)).length)); }
+function grown(b, which, f, t) {
+  const [txt] = promptInfo(which), a0 = which === 1 ? t.ty0 : t.ty2, a1 = which === 1 ? t.ty1 : t.ty3; let sum = 0;
+  for (let k = 0; k < 5; k++) sum += lineCount(which, U.typedCount(String(txt), prog(f - k, a0, a1)));
+  return { ...b, h: BH + (sum / 5 - 1) * LH };
+}
 // 프롬프트 창 (드리미나 입력창 모양): + 칸 → 안내/프롬프트 → 아래 줄 옵션 + 크레딧 + 보내기 버튼
 function parseRow(str) { return String(str).split("\n").map(s => s.trim()).filter(Boolean).map(line => line.split(/(✦|⌄|·|•)/).map(s => s.trim()).filter(Boolean)); }
-const FS = 28, TOK_GAP = 9, GRP_GAP = 30;
+const FS = 30, TOK_GAP = 9, GRP_GAP = 30;
 function tokW(tk) { return tk === "✦" ? FS * .95 : tk === "⌄" ? FS * .75 : (tk === "·" || tk === "•") ? 6 : ctx.measureText(tk).width; }
 function groupW(g) { return g.reduce((w, tk, i) => w + tokW(tk) + (i ? TOK_GAP : 0), 0); }
 function drawGroup(g, x, y) {
@@ -153,14 +168,14 @@ function bar(o, which, f, t, appear, out, press) {
   ctx.strokeStyle = "#d6d6da"; ctx.lineWidth = 3.2; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(px + PS / 2 - 15, py + PS / 2); ctx.lineTo(px + PS / 2 + 15, py + PS / 2); ctx.moveTo(px + PS / 2, py + PS / 2 - 15); ctx.lineTo(px + PS / 2, py + PS / 2 + 15); ctx.stroke();
   // 안내 글자 / 프롬프트 타이핑
   const txt = which === 1 ? S.prompt1 : S.prompt2, hint = which === 1 ? S.hint1 : S.hint2, a0 = which === 1 ? t.ty0 : t.ty2, a1 = which === 1 ? t.ty1 : t.ty3, cl = which === 1 ? t.c1 : t.c2;
-  ctx.font = `400 31px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.textAlign = "left";
-  const tx = o.x + 36, ty = py + PS + 48, maxW = o.w - 72;
+  ctx.font = `400 34px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  const tx = o.x + 36, ty = py + PS + 50, maxW = o.w - 72;
   const n = U.typedCount(String(txt), prog(f, a0, a1));
-  if (n === 0) wrapLines(hint, maxW - 50).slice(0, 2).forEach((L, i) => hintLine(L.text, tx, ty + i * 50));
+  if (n === 0) wrapLines(hint, maxW - 50).slice(0, MAXL).forEach((L, i) => hintLine(L.text, tx, ty + i * LH));
   let cx2 = tx, cy2 = ty;
-  wrapLines(txt, maxW).slice(0, 2).forEach((L, i) => { const ly = ty + i * 46, vis = Array.from(L.text).slice(0, clamp(n - L.start, 0, 999)).join("");
+  wrapLines(txt, maxW).slice(0, MAXL).forEach((L, i) => { const ly = ty + i * LH, vis = Array.from(L.text).slice(0, clamp(n - L.start, 0, 999)).join("");
     if (!vis) return; ctx.fillStyle = c.text; ctx.fillText(vis, tx, ly); cx2 = tx + ctx.measureText(vis).width; cy2 = ly; });
-  if (f >= a0 - 6 && f < cl && Math.floor(f / 8) % 2 === 0) { ctx.fillStyle = c.text; ctx.fillRect(n === 0 ? tx - 2 : cx2 + 3, cy2 - 20, 2.5, 40); }
+  if (f >= a0 - 6 && f < cl && Math.floor(f / 8) % 2 === 0) { ctx.fillStyle = c.text; ctx.fillRect(n === 0 ? tx - 2 : cx2 + 3, cy2 - 22, 2.5, 44); }
   // 아래 줄: 옵션들 + 크레딧 + 보내기 버튼 (넘치면 살짝 줄임)
   const [bx, by] = btnPos(o), groups = parseRow(which === 1 ? S.items1 : S.items2);
   const cost = which === 1 ? S.cost1 : S.cost2, old = which === 1 ? S.old1 : S.old2;
@@ -202,8 +217,8 @@ function scene(f, t, L) {
     if (sa > 0) { ctx.save(); ctx.globalAlpha *= sa; E.rr(m2.x - 9, m2.y - 9, m2.w + 18, m2.h + 18, 16); ctx.strokeStyle = c.frame; ctx.lineWidth = 3.4; ctx.stroke(); ctx.restore(); }
   });
   const pr = a => { const q = prog(f, a - 2, a + 6); return q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0; };
-  bar(b1, 1, f, t, prog(f, 4, 16), easeIn(prog(f, t.e1, t.e1 + 10)), pr(t.c1));
-  bar(b2, 2, f, t, prog(f, t.n2 + 2, t.n2 + 14), 0, pr(t.c2));
+  bar(grown(b1, 1, f, t), 1, f, t, prog(f, 4, 16), easeIn(prog(f, t.e1, t.e1 + 10)), pr(t.c1));
+  bar(grown(b2, 2, f, t), 2, f, t, prog(f, t.n2 + 2, t.n2 + 14), 0, pr(t.c2));
 }
 
 E.start({
@@ -243,13 +258,13 @@ E.start({
     ctx = E.ctx; const t = T(), L = layout(); U.bg(S);
     if (S.showDots && !U.green(S)) { ctx.fillStyle = S.colors.dot; for (let y = 24; y < H; y += 48) for (let x = 24; x < W; x += 48) { ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); } }
     // 카메라: 처음엔 위쪽(이미지 + 입력창)을 가운데, 연결선이 내려가면 전체가 보이게
-    const k = (+S.scale || 1) * Math.min(W * .9 / BW, H * .88 / L.bottom), K = k * lerp(.97, 1, easeOut(prog(f, 0, 16)));
-    const cyA = (L.b1.y + L.b1.h) / 2, cyB = L.bottom / 2, pan = S.follow ? easeInOut(prog(f, t.l0 - 2, t.e2 + 8)) : 1, ocy = lerp(cyA, cyB, pan);
+    const k = (+S.scale || 1) * Math.min(W * .95 / BW, H * .88 / L.bottom), K = k * lerp(.97, 1, easeOut(prog(f, 0, 16)));
+    const cyA = L.top1 / 2, cyB = L.bottom / 2, pan = S.follow ? easeInOut(prog(f, t.l0 - 2, t.e2 + 8)) : 1, ocy = lerp(cyA, cyB, pan);
     const toS = (x, y) => [W / 2 + x * K, H / 2 + (y - ocy) * K];
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(K, K); ctx.translate(0, -ocy); scene(f, t, L); ctx.restore();
     // 커서
     if (!S.showCursor) return;
-    const [b1x, b1y] = toS(...btnPos(L.b1)), [b2x, b2y] = toS(...btnPos(L.b2));
+    const [b1x, b1y] = toS(...btnPos(grown(L.b1, 1, f, t))), [b2x, b2y] = toS(...btnPos(grown(L.b2, 2, f, t)));
     const pr = a => { const q = prog(f, a - 2, a + 6); return q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0; };
     const e0 = easeInOut(prog(f, t.ty1 - 16, t.c1 - 2)), r0 = easeInOut(prog(f, t.c1 + 6, t.c1 + 22)), e1 = easeInOut(prog(f, t.ty3 - 16, t.c2 - 2)), r1 = easeInOut(prog(f, t.c2 + 8, t.c2 + 30));
     if (e0 <= 0) return;
