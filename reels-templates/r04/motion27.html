@@ -7,11 +7,11 @@
 const E = Engine, U = U04, I = U04.icons; let ctx;
 const { W, H, FPS, clamp, lerp, prog, easeOut, easeIn, easeInOut, back } = E;
 const FILE = "motion27", TITLE = "모션 27 · Nano Banana 3 이미지 → HappyWan 동영상 플로우",
-  INTRO = "캔버스 위에 '이미지 1' 노드와 프롬프트 창이 떠요. 프롬프트가 타이핑되고 커서가 생성 버튼을 누르면 Nano Banana 3로 이미지가 생성돼요. 이어서 파란 빛 연결선이 아래 '동영상 1' 노드로 내려가요. HappyWan 프롬프트 창에 방금 만든 이미지가 참조로 붙고, 타이핑 → 생성 버튼 → 동영상이 생성돼 재생돼요. 결과 이미지·영상과 모델 로고는 직접 넣을 수 있어요 (비우면 기본 그림).";
+  INTRO = "캔버스 위에 '이미지 1' 노드와 프롬프트 창이 떠요. 프롬프트가 타이핑되고 커서가 생성 버튼을 누르면 Nano Banana 3로 이미지가 생성돼요. 이어서 파란 빛 연결선이 아래 '동영상 1' 노드로 내려가요. HappyWan 프롬프트 창에 방금 만든 이미지가 참조로 붙고, 타이핑 → 생성 버튼 → 동영상이 생성돼 재생돼요. 결과 이미지·영상은 직접 넣을 수 있어요 (비우면 기본 그림).";
 
 const S = {
   keyMode: "solid", bg: "#0d0d0d", keyBg: "#00ff00", scale: 1, showDots: true, follow: true,
-  img: { res1: [], res2: [], logo1: [], logo2: [] }, aspect: "16:9",
+  img: { res1: [], res2: [] }, aspect: "16:9",
   name1: "이미지 1", model1: "Nano Banana 3", opt1: "16:9 · 2K",
   prompt1: "햇살이 드는 카페 창가에 앉아 웃고 있는 여자, 따뜻한 필름 사진 느낌",
   name2: "동영상 1", model2: "HappyWan", opt2: "16:9 · 5초",
@@ -19,7 +19,7 @@ const S = {
   hint: "만들고 싶은 장면을 설명해 주세요", genText: "생성 중", showThumb: true, showCursor: true, vidSec: 5,
   flowLoop: true, flowSec: 2.2,
   colors: { label: "#8a8a8a", node: "#1b1b1b", node2: "#151515", frame: "#4a4a4a", glow: "#1e8fff", dot: "#1e1e1e", shimmer: "#333333",
-    bar: "#1c1c1e", chip: "#2a2a2d", text: "#ececec", hint: "#6e6e72", btn: "#2f9bff", banana: "#ffd43b", wan1: "#7a5cff", wan2: "#29c2ff" },
+    bar: "#1c1c1e", chip: "#2a2a2d", text: "#ececec", hint: "#6e6e72", btn: "#2f9bff" },
   d1: 30, g1: 34, dL: 18, d2: 30, g2: 40, d5: 36,
 };
 
@@ -94,23 +94,6 @@ function playBar(o, mt, a) {
   const tt = s => "00:0" + Math.floor(s); ctx.font = `500 24px ${E.SANS}`; ctx.textBaseline = "middle"; ctx.textAlign = "right"; ctx.fillText(`${tt(cur)} / ${tt(dur)}`, o.x + o.w - 30, by + 1); ctx.textAlign = "left";
   ctx.restore();
 }
-// 모델 로고 (기본: 1 = 바나나, 2 = 물결 W)
-function logo(which, x, y, s) {
-  const im = U.img(S, which === 1 ? "img.logo1" : "img.logo2");
-  if (im) { U.photo(im, x - s / 2, y - s / 2, s, s, s * .26); return; }
-  ctx.save(); ctx.translate(x, y);
-  if (which === 1) {
-    E.rr(-s / 2, -s / 2, s, s, s * .26); ctx.fillStyle = "#3a3320"; ctx.fill();
-    ctx.beginPath(); ctx.arc(0, -s * .3, s * .46, Math.PI * .08, Math.PI * .92); ctx.arc(0, -s * .62, s * .56, Math.PI * .78, Math.PI * .22, true); ctx.closePath(); ctx.fillStyle = S.colors.banana; ctx.fill();
-    ctx.beginPath(); ctx.moveTo(s * .33, -s * .12); ctx.lineTo(s * .4, -s * .26); ctx.strokeStyle = "#8a6a2a"; ctx.lineWidth = s * .08; ctx.lineCap = "round"; ctx.stroke();
-  } else {
-    const g = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2); g.addColorStop(0, S.colors.wan1); g.addColorStop(1, S.colors.wan2);
-    E.rr(-s / 2, -s / 2, s, s, s * .26); ctx.fillStyle = g; ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-s * .3, -s * .16); ctx.lineTo(-s * .15, s * .2); ctx.lineTo(0, -s * .08); ctx.lineTo(s * .15, s * .2); ctx.lineTo(s * .3, -s * .16);
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = s * .1; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
-  }
-  ctx.restore();
-}
 // 줄바꿈 (전체 문장 기준, 띄어쓰기에서 끊음) → [{text, start}]
 function wrapLines(text, maxW) {
   const ch = Array.from(String(text)), out = []; let line = "", start = 0;
@@ -152,9 +135,9 @@ function bar(o, which, f, t, appear, out, press) {
   // 아래 줄: 모델 칩 + 옵션 칩 + 생성 버튼
   const cy = o.y + o.h - 52, chH = 58; let x = o.x + 24;
   const model = which === 1 ? S.model1 : S.model2, opt = which === 1 ? S.opt1 : S.opt2;
-  ctx.font = `600 27px ${E.SANS}`; const mw = 16 + 32 + 12 + ctx.measureText(model).width + 12 + 20 + 18;
+  ctx.font = `600 27px ${E.SANS}`; const mw = 24 + ctx.measureText(model).width + 12 + 20 + 18;
   E.rr(x, cy - chH / 2, mw, chH, chH / 2); ctx.fillStyle = c.chip; ctx.fill();
-  logo(which, x + 16 + 16, cy, 32); ctx.fillStyle = c.text; ctx.fillText(model, x + 16 + 32 + 12, cy + 1); I.chevron(x + mw - 28, cy + 1, 22, "#9a9a9e", 2.2); x += mw + 12;
+  ctx.fillStyle = c.text; ctx.fillText(model, x + 24, cy + 1); I.chevron(x + mw - 28, cy + 1, 22, "#9a9a9e", 2.2); x += mw + 12;
   if (opt) { ctx.font = `500 26px ${E.SANS}`; const ow = ctx.measureText(opt).width + 40; E.rr(x, cy - chH / 2, ow, chH, chH / 2); ctx.fillStyle = c.chip; ctx.fill(); ctx.fillStyle = "#bdbdc2"; ctx.fillText(opt, x + 20, cy + 1); }
   const [bx, by] = btnPos(o), ready = clamp(n / Math.max(1, Array.from(String(txt)).length)), bs = 1 - .12 * press, gen = f >= cl ? easeOut(prog(f, cl, cl + 6)) : 0;
   ctx.save(); ctx.translate(bx, by); ctx.scale(bs, bs); ctx.globalAlpha *= lerp(.4, 1, ready >= 1 ? 1 : .2);
@@ -199,7 +182,7 @@ E.start({
       [{ type: "bool", key: "follow", label: "카메라가 따라 내려가기" }, { type: "bool", key: "showCursor", label: "커서 보이기" }],
       [{ type: "select", key: "aspect", label: "그림 비율 (결과 이미지를 넣으면 그 비율)", options: [["16:9", "16:9"], ["4:3", "4:3"], ["1:1", "1:1"], ["3:4", "3:4"], ["9:16", "9:16"]] }]] },
     { title: "① 이미지 생성 (Nano Banana 3)", durKey: "1", hint: "프롬프트가 타이핑되고 커서가 생성 버튼을 누르면 '생성 중 %' 뒤에 이미지가 드러나요. 결과를 비우면 기본 노을 그림이 나와요.",
-      rows: [[{ type: "images", key: "img.res1", label: "이미지 결과", max: 1 }, { type: "images", key: "img.logo1", label: "모델 로고 (비우면 바나나)", max: 1 }],
+      rows: [[{ type: "images", key: "img.res1", label: "이미지 결과", max: 1 }],
         [{ key: "name1", label: "노드 이름" }, { key: "model1", label: "모델 이름" }, { key: "opt1", label: "옵션 칩 (비우면 숨김)" }],
         [{ type: "textarea", key: "prompt1", label: "프롬프트" }],
         [{ key: "hint", label: "빈 입력창 안내 글자" }, { key: "genText", label: "생성 중 글자" }],
@@ -208,7 +191,7 @@ E.start({
       rows: [[{ type: "bool", key: "flowLoop", label: "연결 뒤에도 빛이 계속 흐름" }, { type: "number", key: "flowSec", label: "빛 한 바퀴 (초)", min: .5, max: 8 }],
         [{ type: "number", key: "dL", label: "선 그리기 (프레임)", min: 6, max: 60 }, { type: "color", key: "colors.glow", label: "빛 선" }]] },
     { title: "③ 동영상 생성 (HappyWan)", durKey: "3", hint: "동영상 결과에는 영상 파일도 넣을 수 있어요. 비우면 이미지 결과(또는 기본 그림)가 천천히 움직이며 재생 막대가 흘러요.",
-      rows: [[{ type: "images", key: "img.res2", label: "동영상 결과 (영상 가능)", max: 1, video: true }, { type: "images", key: "img.logo2", label: "모델 로고 (비우면 W)", max: 1 }],
+      rows: [[{ type: "images", key: "img.res2", label: "동영상 결과 (영상 가능)", max: 1, video: true }],
         [{ key: "name2", label: "노드 이름" }, { key: "model2", label: "모델 이름" }, { key: "opt2", label: "옵션 칩 (비우면 숨김)" }],
         [{ type: "textarea", key: "prompt2", label: "프롬프트" }],
         [{ type: "bool", key: "showThumb", label: "입력창에 참조 이미지 붙이기" }, { type: "number", key: "vidSec", label: "재생 막대 길이 (초)", min: 1, max: 9 }],
@@ -216,10 +199,9 @@ E.start({
     { title: "④ 끝 유지 + 색", durKey: "5",
       rows: [[{ type: "number", key: "d5", label: "길이 (프레임)", min: 0, max: 200 }],
         [{ type: "color", key: "colors.btn", label: "생성 버튼" }, { type: "color", key: "colors.bar", label: "입력창" }, { type: "color", key: "colors.chip", label: "칩" }],
-        [{ type: "color", key: "colors.node", label: "빈 노드" }, { type: "color", key: "colors.frame", label: "선택 테두리" }, { type: "color", key: "colors.label", label: "이름 글자" }],
-        [{ type: "color", key: "colors.banana", label: "바나나 로고" }, { type: "color", key: "colors.wan1", label: "W 로고 1" }, { type: "color", key: "colors.wan2", label: "W 로고 2" }]] },
+        [{ type: "color", key: "colors.node", label: "빈 노드" }, { type: "color", key: "colors.frame", label: "선택 테두리" }, { type: "color", key: "colors.label", label: "이름 글자" }] ] },
   ],
-  images: { "img.res1": [], "img.res2": [], "img.logo1": [], "img.logo2": [] },
+  images: { "img.res1": [], "img.res2": [] },
   durations: { 1: S => T().e1, 2: S => { const t = T(); return t.e2 - t.e1; }, 3: S => { const t = T(); return t.e3 - t.e2; }, 5: S => +S.d5 },
   length: () => T().total,
   render(f) {
