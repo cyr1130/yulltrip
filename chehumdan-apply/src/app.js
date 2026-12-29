@@ -95,9 +95,6 @@ const fm=rim({pw:1.5,base:.07}),fly=new THREE.Group;flyShapes(SHARP).forEach((s,
 flip.add(fly);const b1=bottle(0);b1.position.y=.04;S1.add(flip,b1);
 /* 마지막 장면: 계속 도는 3D 로고 */
 const S5=new THREE.Scene,spin=new THREE.Group,endC=$('#c-end'),e2=endC.getContext('2d');fly.children.forEach(m=>spin.add(new THREE.Mesh(m.geometry,rim({pw:1.5,base:.07}))));spin.scale.setScalar(1.12);S5.add(spin);
-const S2=new THREE.Scene,b2=bottle(1);b2.scale.setScalar(1.12);b2.position.y=.05;S2.add(b2);
-const halo=new THREE.Mesh(new THREE.PlaneGeometry(5,5),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:U,vertexShader:`varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-fragmentShader:`varying vec2 u;uniform float t;void main(){vec2 q=u-vec2(0.,-.02);float r=length(q);float an=atan(q.y,q.x);float up=smoothstep(-.1,1.,sin(an));float e=0.;for(int i=0;i<3;i++){float R=.42+float(i)*.075+.012*sin(t*1.4-float(i)*.9);e+=smoothstep(R,R-.05,r)*.14;}float sw=.6+.4*sin(an*1.-t*1.1);gl_FragColor=vec4(mix(vec3(.32,.14,1.),vec3(.35,.62,1.),.5+.5*sin(t*.7)),e*up*sw);}`}));halo.position.z=-1.2;S2.add(halo);
 /* 모집·선정·후기 아이콘: 유광 캔디. 색 없는 회색에서 아래부터 보라가 차오름(fill 0→1) */
 const softEnv=(()=>{const sc=new THREE.Scene;sc.background=new THREE.Color(0x2a1f55);for(const [c,i,x,y,z,w,h] of [[0xffffff,5,-2,6,4,8,4],[0xb79bff,3,-6,0,3,4,6],[0x86a8ff,3,6,0,3,4,6],[0xffffff,1.2,0,0,8,6,4]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);sc.add(m)}return pm.fromScene(sc,.025).texture})();
 const candy=(o,c0,f)=>{const m=new THREE.MeshPhysicalMaterial({roughness:.2,clearcoat:1,clearcoatRoughness:.06,...o});m.onBeforeCompile=h=>{h.uniforms.fill=f;h.uniforms.t=U.t;h.uniforms.c0={value:new THREE.Color(c0)};
@@ -140,8 +137,8 @@ c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;gl
 /* 마지막 장면 끝: 첫 화면과 같은 빛, 바깥쪽도 어두워지지 않고 끝까지 채움(fill) */
 const foot=$('#c-foot'),f2=foot.getContext('2d'),FS=new THREE.Vector2(390,745);
 const sizeW=()=>{{const w=foot.clientWidth||390,h=745,z=Math.min(1,1000/w);FS.set(w,h);foot.width=Math.round(w*z);foot.height=Math.round(h*z)}const w=wave.clientWidth||390;const h=wave.clientHeight||840,z=Math.min(1,1000/w);WU.s.value.set(w,h);wave.width=Math.round(w*z);wave.height=Math.round(h*z)};sizeW();addEventListener('resize',sizeW);
-const hero=$('#c-hero'),bust=$('#c-bust'),h2=hero.getContext('2d'),u2=bust.getContext('2d'),scr=$('.orb');
-const vis=new Map([[wave,true],[hero,true],[bust,false],[trio,false],[endC,false],[foot,false]]);const vo=new IntersectionObserver(e=>e.forEach(x=>vis.set(x.target,x.isIntersecting)),{rootMargin:'60px'});vo.observe(hero);vo.observe(wave);vo.observe(bust);vo.observe(trio);vo.observe(endC);vo.observe(foot);
+const hero=$('#c-hero'),h2=hero.getContext('2d'),scr=$('.orb');
+const vis=new Map([[wave,true],[hero,true],[trio,false],[endC,false],[foot,false]]);const vo=new IntersectionObserver(e=>e.forEach(x=>vis.set(x.target,x.isIntersecting)),{rootMargin:'60px'});vo.observe(hero);vo.observe(wave);vo.observe(trio);vo.observe(endC);vo.observe(foot);
 cam.aspect=1;cam.lookAt(0,0,0);cam.updateProjectionMatrix();
 const paint=(sc,cv,cx,z)=>{const w=cv.width;R.setSize(w,w,false);cam.position.set(0,0,z);R.render(sc,cam);cx.clearRect(0,0,w,w);cx.drawImage(R.domElement,0,0)};
 const D=7.2;
@@ -164,10 +161,9 @@ function draw(T){U.t.value=T;if(!reduce)follow(T);if(vis.get(wave)&&!(blank&&q>=
  scr.style.setProperty('--glow',(clamp(k*2-1)*(.7+.3*Math.sin(T*2.4))).toFixed(3));paint(S1,hero,h2,6.35)}
  if(vis.get(foot)){const s=WU.s.value,a=WU.q.value,b=WU.bk.value;WU.s.value=FS;WU.q.value=0;WU.bk.value=0;WU.fill.value=1;R.setSize(foot.width,foot.height,false);R.render(S3,cam);f2.drawImage(R.domElement,0,0);WU.s.value=s;WU.q.value=a;WU.bk.value=b;WU.fill.value=0}
  if(vis.get(trio))drawTiles(T);
- if(vis.get(endC)){spin.rotation.set(Math.sin(T*.8)*.1,T*1.25,0);paint(S5,endC,e2,6.35)}
- if(vis.get(bust)){b2.rotation.set(.06,T*.55,Math.sin(T*.7)*.05);const r=bust.getBoundingClientRect();bust.style.setProperty('--o',clamp((innerHeight-r.top)/(r.height*1.15)).toFixed(3));paint(S2,bust,u2,6.8)}}
+ if(vis.get(endC)){spin.rotation.set(Math.sin(T*.8)*.1,T*1.25,0);paint(S5,endC,e2,6.35)}}
 window.__draw=draw;
-if(reduce){vis.set(bust,true);vis.set(trio,true);vis.set(endC,true);vis.set(foot,true);draw(.2);return}
+if(reduce){vis.set(trio,true);vis.set(endC,true);vis.set(foot,true);draw(.2);return}
 const t0=performance.now();(function f(t){draw((t-t0)/1000);requestAnimationFrame(f)})(t0)}
 try{start3D()}catch(e){console.warn('3D를 표시할 수 없어요',e)}
 
