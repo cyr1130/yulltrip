@@ -211,7 +211,7 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 @media (min-height:600px){html{scroll-snap-type:y mandatory}.stop,.skip,.target,.places,.proof,.faq,.price,.end{scroll-snap-align:start;scroll-snap-stop:always}}
 /* 질문 박스 위아래 여백: 화면이 클수록 넉넉하게, 병은 남는 만큼 */
 .faq{--qp:clamp(14px,14px + (100svh - 620px)*.08,24px)}
-.bust{width:clamp(104px,100svh - 422px - 6*var(--qp),270px);height:auto;aspect-ratio:1;margin-top:8px}
+.bust{width:clamp(90px,100svh - 463px - 6*var(--qp),270px);height:auto;aspect-ratio:1;margin-top:8px}
 .qs{margin-top:10px;gap:10px}
 .qs article{padding:var(--qp) 16px calc(var(--qp) + 1px) 40px;border-radius:18px}.qs article:before{left:17px;top:calc(var(--qp) + 1px)}
 .qs h3{font-size:16px}.qs p{margin-top:6px;text-wrap:pretty;font-size:14px;line-height:1.5}
@@ -245,6 +245,7 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 .panel .ok{padding-top:6px}.panel .ok p{color:#5f596c}
 
 /* 휴대폰: 질문 박스가 신청 버튼에 가리지 않게 화장품은 빼고 박스만 */
-@media (max-width:430px){.bust{display:none}.faq{--qp:22px}.qs{margin-top:0}}
+@media (max-width:430px){.bust{display:none}.faq{--qp:22px}.qs{margin-top:24px}}
+@media (max-width:430px) and (max-height:640px){.faq{--qp:16px}.qs{margin-top:18px}}
 /* 웹(넓은 화면): 휴대폰 폭 그대로 가운데에만, 양옆은 밝은 여백 */
 @media (min-width:431px){html,body{background:#f5f4f8}html{scrollbar-gutter:stable}.app{box-shadow:0 0 48px #1b103024}}
