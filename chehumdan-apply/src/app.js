@@ -33,7 +33,7 @@ const up=e=>{if(!drag)return;const dx=e.clientX-drag.x,fast=performance.now()-dr
 belt.addEventListener('pointerup',up);belt.addEventListener('pointercancel',()=>{if(drag){drag=null;go(Math.round(to));belt.classList.remove('grab')}});
 belt.addEventListener('keydown',e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k){e.preventDefault();busy=performance.now();go(Math.round(to)+k)}});
 new IntersectionObserver(e=>seen=e[0].isIntersecting,{threshold:.5}).observe(belt);
-if(!reduce)setInterval(()=>{if(seen&&!drag&&performance.now()-busy>5000)go(Math.round(to)+1,1.9)},4800);put()}
+if(!reduce)setInterval(()=>{if(seen&&!drag&&performance.now()-busy>3500)go(Math.round(to)+1,1.2)},2600);put()}
 
 $('.slab').innerHTML=Array.from({length:14},(_,i)=>`<i style="transform:translateZ(${-(i+1)*1.6}px);background:${i>11?'#1a1822':'#55506a'}"></i>`).join('');
 
