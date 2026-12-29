@@ -173,7 +173,7 @@ try{start3D()}catch(e){console.warn('3D를 표시할 수 없어요',e)}
 
 /* ---------- 스크롤 ---------- */
 const fl=$('.float'),hc=$('.hero .cta'),price=$('#price'),end=$('#end'),c1=$('.c1'),c2=$('.c2'),chev=$('.chev');
-function onS(){const H=innerHeight,p=price.getBoundingClientRect();fl.classList.toggle('on',$('.rise').getBoundingClientRect().bottom<H*.5&&p.top>H*.72);
+function onS(){const H=innerHeight,p=price.getBoundingClientRect();fl.classList.toggle('on',$('.rise').getBoundingClientRect().bottom<H*.5&&end.getBoundingClientRect().top>H*.72);
 if(!reduce){const k=(p.top+p.height/2-H/2)/H;c1.style.transform=`translateY(${k*-26}px) rotate(${k*24}deg)`;c2.style.transform=`translateY(${k*14}px) rotate(${k*-20}deg)`}}
 addEventListener('scroll',onS,{passive:true});addEventListener('resize',onS);onS();
 
