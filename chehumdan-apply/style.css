@@ -215,7 +215,8 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 .qs{margin-top:10px;gap:10px}
 .qs article{padding:var(--qp) 16px calc(var(--qp) + 1px) 40px;border-radius:18px}.qs article:before{left:17px;top:calc(var(--qp) + 1px)}
 .qs h3{font-size:16px}.qs p{margin-top:6px;text-wrap:pretty;font-size:14px;line-height:1.5}
-.c1{top:3svh;width:min(156px,20svh)}.c2{bottom:calc(92px + var(--bar));width:min(180px,21svh)}
+.coin{--c:clamp(64px,46svh - 206px,150px);width:var(--c)}
+.c1{left:calc(18px - var(--c)*.12);top:14px}.c2{right:calc(18px - var(--c)*.1);bottom:calc(84px + var(--bar) + env(safe-area-inset-bottom))}
 .stage{zoom:.92}
 @media (max-height:760px){.stage{zoom:.79;margin-top:12px}.belt{margin-top:18px}.medal{margin-top:36px}.btns{margin-top:32px}}
 @media (max-height:640px){.belt{height:296px;margin-top:12px}.stage{zoom:.7}.spin{width:200px;height:200px}}
