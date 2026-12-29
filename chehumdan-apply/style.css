@@ -146,7 +146,7 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 .end{padding:130px 20px calc(104px + env(safe-area-inset-bottom))}
 .end .big small,.places .big small{display:block;font-size:clamp(17px,5.1vw,20px);line-height:1.4;white-space:nowrap}.end .big .g{display:inline-block;margin-top:6px;font-size:clamp(32px,10vw,40px);line-height:1.3;white-space:nowrap}
 .places .sub{position:relative;margin-top:8px;padding:0 16px;word-break:keep-all;text-wrap:balance;letter-spacing:-.02em}
-.places .big .g{display:inline-block;margin-top:6px;font-size:clamp(24px,7.7vw,32px);line-height:1.35;white-space:nowrap}
+.places .big .g{display:inline-block;margin-top:6px;font-size:clamp(22px,7vw,28px);line-height:1.35;white-space:nowrap}
 .spin{display:block;width:260px;height:260px;margin:22px auto 0;filter:drop-shadow(0 0 30px #7b3cff55)}
 .btns{margin-top:52px;display:grid;gap:12px}
 .wide{width:100%;height:54px}
