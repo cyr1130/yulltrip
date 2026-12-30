@@ -10,7 +10,7 @@ button{border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:trans
 .app{position:relative;width:100%;max-width:430px;margin:0 auto;overflow:clip;background:#000}
 section{position:relative;text-align:center}
 .big,h1{font-weight:700;font-size:30px;line-height:1.36;letter-spacing:-.03em}
-.sub{color:var(--dim);font-size:15px;line-height:1.62;font-weight:500}
+.sub{color:var(--dim);font-size:clamp(15px,4.36vw,17px);line-height:24.3px;font-weight:500}
 .sub small,.tiny{font-size:13px;color:#7f7a8d}
 .g{background:linear-gradient(95deg,#fff 0%,#d8caff 45%,#9f86ff 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
 .in .g{animation:sweep 1.8s var(--ease) both .15s}
@@ -18,8 +18,14 @@ section{position:relative;text-align:center}
 /* reveal */
 .js [data-r]{opacity:0;transform:translateY(44px);transition:opacity .9s ease-out var(--d,0s),transform 1.1s var(--ease) var(--d,0s)}
 .js [data-r].in{opacity:1;transform:none}
-.js .w{display:inline-block;opacity:0;transform:translateY(56px);transition:opacity .85s var(--ease) var(--d,0s),transform .85s var(--ease) var(--d,0s)}
-.js .in .w{opacity:1;transform:none}
+/* 블러 어피어: 글자가 흐릿하게 떠올라 또렷해짐 */
+.js .w{display:inline-block;opacity:0;filter:blur(10px);transform:translateY(18px);transition:opacity .75s ease-out var(--d,0s),filter .85s ease-out var(--d,0s),transform .85s var(--ease) var(--d,0s)}
+.js .in .w,.js .play .w{opacity:1;filter:none;transform:none}
+.js .price button[data-r]{filter:blur(10px);transition:opacity .75s ease-out var(--d,0s),filter .85s ease-out var(--d,0s),transform .85s var(--ease) var(--d,0s)}
+/* 질문 카드: 블러 없이 슉슉슉 */
+.js article[data-r]{transform:translateY(36px);transition:opacity .35s ease-out var(--d,0s),transform .5s cubic-bezier(.16,1,.3,1) var(--d,0s)}
+.js .price button[data-r]{transform:translateY(18px)}.js .price button[data-r].in{filter:none;transform:none}
+@keyframes blurin{from{opacity:0;filter:blur(10px);transform:translateY(18px)}to{opacity:1;filter:none;transform:none}}
 
 /* hero */
 .hero{padding-top:0;height:max(100svh,800px);max-height:900px}
@@ -48,15 +54,15 @@ h1{position:relative;margin-top:8px;font-size:clamp(30px,9vw,35px);line-height:1
 .chev{position:absolute;left:50%;top:774px;width:36px;margin-left:-18px;color:#fff;animation:bob 1.7s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:none;opacity:1}50%{transform:translateY(9px);opacity:.35}}
 .js .hin>*:not(.chev,h1){animation:rise .9s var(--ease) both}
-.js .hero .orb{animation-delay:0s}.js .hero .eyebrow{animation-delay:.12s}.js .hin>.cta{animation-delay:.5s}
+.js .hero .orb{animation-delay:0s}.js .hin>.eyebrow{animation:blurin .85s ease-out .12s backwards}.js .hin>.cta{animation-delay:.5s}
 /* 첫 제목도 두 번째 섹션처럼 단어씩 → 아랫줄 */
-h1 span{display:inline-block}.js h1 span{opacity:0;transform:translateY(56px);animation:up .85s var(--ease) .16s forwards}.js h1 span:nth-of-type(2){animation-delay:.26s}.js h1 span:nth-of-type(3){animation-delay:.38s}
+h1 span{display:inline-block}.js h1 span{animation:blurin .85s ease-out .16s backwards}.js h1 span:nth-of-type(2){animation-delay:.25s}.js h1 span:nth-of-type(3){animation-delay:.34s}
 @keyframes rise{from{opacity:0;transform:translateY(30px)}}
 
 /* trio */
 .skip{padding:120px 0 90px;min-height:680px}
-.trio{display:flex;justify-content:center;gap:6px}
-.tile{position:relative;width:min(128px,(100vw - 32px)/3);aspect-ratio:4/5;border-radius:20px;overflow:hidden;background:linear-gradient(150deg,#1d1b26,#0c0b11 70%);box-shadow:inset 0 0 0 1px #ffffff0d}
+.trio{display:flex;justify-content:center;gap:10px}
+.tile{position:relative;width:98.4px;aspect-ratio:4/5;border-radius:16.5px;overflow:hidden;background:linear-gradient(150deg,#1d1b26,#0c0b11 70%);box-shadow:inset 0 0 0 1px #ffffff0d}
 .tile canvas{position:absolute;left:0;top:50%;width:100%;aspect-ratio:2/3;transform:translateY(-50%)}
 .tile:after{content:"";position:absolute;inset:-20%;background:linear-gradient(125deg,#0000 38%,#ffffff2e 50%,#0000 62%);transform:translateX(-90%)}
 .skip h2{margin-bottom:40px;font-size:30px;font-weight:700;line-height:1.36;letter-spacing:-.03em}
@@ -64,20 +70,19 @@ h1 span{display:inline-block}.js h1 span{opacity:0;transform:translateY(56px);an
 .words b{font-weight:700}
 .line2{display:block;width:fit-content;margin:0 auto}
 .skip .sub{margin-top:32px}
-.js .tile,.js .words b,.js .line2,.js .skip .sub{opacity:0;transform:translateY(56px)}
-.play .tile,.play .words b{animation:up .85s var(--ease) forwards}
-.play .words b:nth-child(2){animation-delay:.14s}.play .tile{animation-delay:.45s}.play .tile:nth-child(2){animation-delay:.6s}
+.js .tile{opacity:0;transform:translateY(56px)}.js .words b,.js .line2{opacity:0;filter:blur(10px);transform:translateY(18px)}
+.play .tile{animation:up .85s var(--ease) forwards}.play .words b{animation:blurin .85s ease-out both}
+.play .words b:nth-child(2){animation-delay:.11s}.play .tile{animation-delay:.45s}.play .tile:nth-child(2){animation-delay:.6s}
 .play .tile:nth-child(3){animation-delay:.75s}
 .play .tile:after{animation:shine 1.1s ease-out 1.05s forwards}
 .play .tile:nth-child(2):after{animation-delay:1.2s}.play .tile:nth-child(3):after{animation-delay:1.35s}
-.play .line2{animation:up .95s var(--ease) .26s forwards,sweep 1.8s var(--ease) .4s both}
-.play .sub{animation:up .95s var(--ease) 1.1s forwards}
+.play .line2{animation:blurin .85s ease-out .22s both,sweep 1.8s var(--ease) .4s both}
 @keyframes up{to{opacity:1;transform:none}}
 @keyframes shine{to{transform:translateX(90%)}}
 
 /* target */
 .target{padding:110px 0 60px}
-.target .big{font-size:28px}
+.target .big{font-size:30px;line-height:1.27;letter-spacing:-.028em}
 .stage{position:relative;height:430px;margin-top:20px;perspective:1100px}
 .stage:before{content:"";position:absolute;left:50%;top:60px;width:420px;height:340px;margin-left:-210px;background:radial-gradient(closest-side,#4a22b34d,#0000)}
 .phone{position:absolute;left:50%;top:34px;width:170px;height:330px;margin-left:-90px;transform-style:preserve-3d;transform:rotateX(5deg) rotateY(-23deg) rotateZ(1.5deg);animation:sway 7s ease-in-out infinite alternate}
@@ -117,7 +122,7 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 
 /* proof */
 .proof{padding:130px 20px 70px}
-.medal{width:min(270px,70vw);margin:48px auto 0;perspective:700px;filter:drop-shadow(0 0 44px #7b3cff88)}
+.medal{width:206px;margin:48px auto 0;perspective:700px;filter:drop-shadow(0 0 44px #7b3cff88)}
 .medal img{width:100%;border-radius:50%;display:block;animation:tilt 4.4s cubic-bezier(.45,.05,.55,.95) infinite alternate}
 @keyframes tilt{0%{transform:translateY(8px) rotateY(-44deg) rotateX(12deg) rotateZ(-3deg)}50%{transform:translateY(-8px) rotateY(0) rotateX(-6deg)}100%{transform:translateY(8px) rotateY(44deg) rotateX(10deg) rotateZ(3deg)}}
 
@@ -131,12 +136,14 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 
 /* price */
 .price{padding:200px 0 270px}
-.price:before{content:"";position:absolute;inset:0 -60px;background:radial-gradient(closest-side,#23106a88,#0a052688 60%,#0000)}
+.skip,.target,.proof{position:relative;isolation:isolate}
+.skip:before,.target:before,.proof:before{z-index:-1}.js .skip:before{opacity:0;transition:opacity 1.2s}.js .skip.play:before{opacity:1}
+.price:before,.skip:before,.target:before,.proof:before{content:"";position:absolute;inset:0 -60px;pointer-events:none;background:radial-gradient(closest-side,#23106a88,#0a052688 60%,#0000)}
 .price button{position:relative;display:block;margin:0 auto;padding:8px 20px}
-.price button span{display:block;color:#aaa4b9;font-size:clamp(18px,5.4vw,21px);font-weight:500}
-.price strong{display:block;margin-top:7px;font-size:clamp(27px,8.8vw,35px);font-weight:700}
+.price button span{display:block;color:#aaa4b9;font-size:clamp(16px,4.62vw,18px);line-height:25px;font-weight:500}
+.price strong{display:block;margin-top:7px;font-size:clamp(26px,8.21vw,32px);line-height:41px;font-weight:700}
 .price em{font-style:normal;background:linear-gradient(90deg,#9f7bff,#d9c9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.price hr{position:relative;border:0;height:1px;width:190px;margin:26px auto;background:linear-gradient(90deg,#0000,#ffffff2b,#0000)}
+.price hr{position:relative;border:0;height:1px;width:256px;margin:26px auto;background:linear-gradient(90deg,#0000,#ffffff2b,#0000)}
 .coin{position:absolute;width:230px;opacity:.75;will-change:transform}
 .c1{left:-100px;top:58px;width:156px}.c2{right:-104px;bottom:24px;width:180px}
 
@@ -144,7 +151,7 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 .end{padding:130px 20px calc(104px + env(safe-area-inset-bottom))}
 .end .big small,.places .big small{display:block;font-size:clamp(17px,5.1vw,20px);line-height:1.4;white-space:nowrap}.end .big .g{display:inline-block;margin-top:6px;font-size:clamp(32px,10vw,40px);line-height:1.3;white-space:nowrap}
 .places .sub{position:relative;margin-top:8px;padding:0 16px;word-break:keep-all;text-wrap:balance;letter-spacing:-.02em}
-.places .big .g{display:inline-block;margin-top:6px;font-size:clamp(22px,7vw,28px);line-height:1.35;white-space:nowrap}
+.places .big .g{display:inline-block;margin-top:6px;font-size:clamp(24px,7.7vw,30px);line-height:1.23;white-space:nowrap}
 .spin{display:block;width:260px;height:260px;margin:22px auto 0;filter:drop-shadow(0 0 30px #7b3cff55)}
 .btns{margin-top:52px;display:grid;gap:12px}
 .wide{width:100%;height:54px}
@@ -195,7 +202,7 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 @media (max-width:359px){.big,h1{font-size:26px}.target .big{font-size:24px}}
 @media (prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition-duration:.01s!important}
- .js .tile,.js .words b,.js .line2,.js .skip .sub,.js .w,.js h1 span,.js [data-r]{opacity:1;transform:none}
+ .js .tile,.js .words b,.js .line2,.js .w,.js h1 span,.js [data-r],.js .price button[data-r]{opacity:1;filter:none;transform:none}
  .done{opacity:0}
 }
 
@@ -212,14 +219,13 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 .qs{margin-top:24px;gap:10px}
 .qs article{padding:var(--qp) 16px calc(var(--qp) + 1px) 40px;border-radius:18px}.qs article:before{left:17px;top:calc(var(--qp) + 1px)}
 .qs h3{font-size:16px}.qs p{margin-top:6px;text-wrap:pretty;font-size:14px;line-height:1.5}
-.coin{--c:clamp(64px,46svh - 206px,150px);width:var(--c)}
-.c1{left:calc(18px - var(--c)*.12);top:14px}.c2{--c:clamp(100px,42svh - 150px,230px);right:calc(var(--c)*-.46);bottom:calc(80px - var(--c)*.04 + var(--bar) + env(safe-area-inset-bottom))}
-/* 코인이 둥둥 떠다님: 스크롤 움직임(transform)과 겹치지 않게 translate·rotate로 따로 */
-@media (prefers-reduced-motion:no-preference){.c1{animation:floatA 2.8s ease-in-out infinite alternate,tiltA 3.7s ease-in-out infinite alternate}.c2{animation:floatB 3.3s ease-in-out -1s infinite alternate,tiltB 4.3s ease-in-out infinite alternate}}
-@keyframes floatA{from{translate:-2% -6%}to{translate:3% 8%}}
-@keyframes tiltA{from{rotate:-8deg}to{rotate:8deg}}
-@keyframes floatB{from{translate:2% 5%}to{translate:-3% -6%}}
-@keyframes tiltB{from{rotate:7deg}to{rotate:-8deg}}
+.coin{--c:clamp(64px,46svh - 206px,150px);width:var(--c);aspect-ratio:1}
+.c1{left:calc(var(--c)*-.193);top:35px}.c2{--c:clamp(100px,42svh - 150px,230px);right:calc(var(--c)*-.5);bottom:calc(80px - var(--c)*.04 + var(--bar) + env(safe-area-inset-bottom))}
+/* 코인이 둥둥 떠다님: 스크롤 움직임(transform)과 겹치지 않게 translate로 따로 */
+/* 기울기는 영상 안에서 입체로 움직이고, 여기서는 천천히 떠오르내리기만 */
+.coin img,.coin canvas{display:block;width:100%;aspect-ratio:1}.coin canvas{position:absolute;inset:0}.coin img[hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){.c1{animation:float 3.6s cubic-bezier(.45,0,.55,1) infinite alternate}.c2{animation:float 4.4s cubic-bezier(.45,0,.55,1) -2.1s infinite alternate}}
+@keyframes float{from{translate:0 -4%}to{translate:0 5%}}
 .stage{zoom:.92}
 @media (max-height:760px){.stage{zoom:.79;margin-top:12px}.belt{margin-top:18px}.medal{margin-top:36px}.btns{margin-top:32px}}
 @media (max-height:640px){.belt{height:296px;margin-top:12px}.stage{zoom:.7}.spin{width:200px;height:200px}}
@@ -246,7 +252,11 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 .panel .cta{background:#8640ff;box-shadow:none}
 .panel .cta span{background:none;color:#fff;animation:none}
 .panel .ghost{background:#f6f6f9;color:#4a4a4f;box-shadow:none}
-.panel .ok{padding-top:6px}.panel .ok p{color:#5f596c}
+/* 신청 완료 창 */
+.panel .ok{padding-top:29px}.ok svg{display:block;width:99px;height:90px;margin:0 auto}.panel .ok h2{margin-top:35px;font-size:26.5px;line-height:34.5px;letter-spacing:-.016em}
+.panel .ok p{margin:10px 0 31px;color:#5f596c;font-weight:500;line-height:24px}
+.js .ok h2{animation:blurin .9s ease-out .15s backwards}.js .ok p{animation:blurin .9s ease-out .3s backwards}
+.panel:has(.ok:not([hidden])) .handle:before{width:108px;height:4px;margin-left:-54px}
 
 @media (max-height:640px){.faq{--qp:16px}.qs{margin-top:18px}}
 /* 웹(넓은 화면): 휴대폰 폭 그대로 가운데에만, 양옆은 밝은 여백 */

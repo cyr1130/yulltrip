@@ -5,12 +5,16 @@ const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=t=>t<.5?4*t*t*t:1-Math.p
 
 /* ---------- 등장 ---------- */
 /* 섹션이 화면에 들어오면 두 번째 섹션처럼: 제목 윗줄이 단어씩 → 아랫줄 → 그림 → 설명 */
+/* 글자는 단어마다 흐릿한 상태에서 또렷해지며 나타남 (블러 어피어) */
+const up=(e,d)=>{e.classList.add('w');e.style.setProperty('--d',d.toFixed(2)+'s')};
+const blurSub=(p,d)=>{p.removeAttribute('data-r');let i=0;const gap=.24/Math.max(1,p.textContent.trim().split(/\s+/).length);/* 글이 길어도 .24초 안에 모두 시작 */[...p.childNodes].forEach(n=>{if(n.nodeType!==3)return;const f=document.createDocumentFragment();n.data.split(/(\s+)/).forEach(t=>{if(!t.trim())return f.append(t);const b=document.createElement('span');b.textContent=t;up(b,d+i++*gap);f.append(b)});n.replaceWith(f)})};
+blurSub($('.skip .sub'),.85);
 $$('.app>section:not(.hero):not(.skip)').forEach(s=>{const h=$('.big',s);let k=0;
- if(h){h.removeAttribute('data-r');const up=(e,d)=>{e.classList.add('w');e.style.setProperty('--d',d.toFixed(2)+'s')};
-  const split=n=>{if(n.nodeType===3){const f=document.createDocumentFragment();n.data.split(/(\s+)/).forEach(t=>{if(!t.trim())return f.append(t);const b=document.createElement('span');b.textContent=t;up(b,k++*.14);f.append(b)});n.replaceWith(f)}else if(!n.classList.contains('g'))[...n.childNodes].forEach(split)};
-  split(h);const g=$('.g',h);if(g)up(g,k*.14)}
- const t=h?k*.14+.2:0;$$('[data-r]',s).forEach((e,i)=>e.style.setProperty('--d',(t+i*(h?.4:.13)).toFixed(2)+'s'))});
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);$$('.big,[data-r]',e.target).forEach(x=>x.classList.add('in'))}),{threshold:.3});
+ if(h){h.removeAttribute('data-r');
+  const split=n=>{if(n.nodeType===3){const f=document.createDocumentFragment();n.data.split(/(\s+)/).forEach(t=>{if(!t.trim())return f.append(t);const b=document.createElement('span');b.textContent=t;up(b,k++*.11);f.append(b)});n.replaceWith(f)}else if(!n.classList.contains('g'))[...n.childNodes].forEach(split)};
+  split(h);const g=$('.g',h);if(g)up(g,k*.11)}
+ const faq=s.matches('.faq'),t=faq?.3:h?k*.11+.12:0;$$('[data-r]',s).forEach((e,i)=>{const d=t+i*(faq?.1:h?.28:.11);if(e.matches('.sub'))blurSub(e,d);else e.style.setProperty('--d',d.toFixed(2)+'s')})});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);$$('.big,.sub,[data-r]',e.target).forEach(x=>x.classList.add('in'))}),{threshold:.3});
 $$('.app>section:not(.hero):not(.skip)').forEach(s=>io.observe(s));
 const seq=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){seq.disconnect();e.target.closest('[data-seq]').classList.add('play')}}),{rootMargin:'0px 0px -14% 0px'});
 seq.observe($('.trio'));
@@ -65,6 +69,12 @@ void main(){float X=(i+clamp(u.x,.004,.996))/3.,Y=clamp(u.y,.004,.996)*.5;float 
 float x=(u.x-.5)*3.17,y=(u.y-.5)*3.17,ed=-1.75+fill*3.5+.09*sin(x*3.2+t*3.)+.05*sin(x*6.-t*4.),on=fill>.999?1.:1.-smoothstep(ed-.12,ed+.12,y);
 float l=dot(c,vec3(.3,.5,.2))/max(a,.01);vec3 g=mix(vec3(.12,.11,.165),vec3(.31,.295,.38),smoothstep(.2,.68,l));g=mix(g,vec3(.47,.455,.54),smoothstep(.68,.85,l));
 c=mix(g*a,c,on)+a*vec3(.55,.36,1.)*exp(-pow((y-ed)/.2,2.))*.4*smoothstep(0.,.06,fill)*(1.-smoothstep(.9,1.,fill));gl_FragColor=vec4(min(c,vec3(a)),a);}`}));tq.frustumCulled=false;TS.add(tq);
+/* 코인 두 개: 영상 하나에 가로로 나란히. 천천히 원을 그리며 기움 (3d-assets/motion/mix-coins.py) */
+const cv0=$('#v-coin'),coinS=$('#price'),coins=$$('.coin').map((e,i)=>({i,img:e.querySelector('img'),cx:e.querySelector('canvas').getContext('2d')}));cv0.muted=true;cv0.playsInline=true;blobURL(cv0);
+const CT=new THREE.VideoTexture(cv0);CT.generateMipmaps=false;CT.minFilter=CT.magFilter=THREE.LinearFilter;const CU={m:{value:CT},i:{value:0}},CS=new THREE.Scene,cq=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({blending:THREE.NoBlending,depthTest:false,uniforms:CU,
+vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+fragmentShader:'varying vec2 u;uniform sampler2D m;uniform float i;void main(){float X=(i+clamp(u.x,.004,.996))/2.,Y=clamp(u.y,.004,.996)*.5;float a=smoothstep(.02,.98,texture2D(m,vec2(X,Y)).r);gl_FragColor=vec4(min(texture2D(m,vec2(X,Y+.5)).rgb,vec3(a)),a);}'}));cq.frustumCulled=false;CS.add(cq);
+const drawCoins=()=>{if(reduce||cv0.readyState<2||cv0.currentTime===0)return;R.setSize(440,440,false);for(const o of coins){CU.i.value=o.i;R.render(CS,cam);o.cx.clearRect(0,0,440,440);o.cx.drawImage(R.domElement,0,0);o.img.hidden=true}};
 const tiles=$$('.tile').map((e,i)=>{const cv=document.createElement('canvas');cv.width=280;cv.height=420;e.append(cv);return{f:{value:0},i,cx:cv.getContext('2d')}});
 /* 카드가 보이면 하나씩 차례로 색이 참. 완전히 벗어났다 돌아오면 다시 */
 let paintAt=reduce?-99:null,want=reduce;if(!reduce)new IntersectionObserver(e=>{const r=e[0].intersectionRatio;if(r>.55)want=true;else if(r===0){want=false;paintAt=null}},{threshold:[0,.55]}).observe(trio);
@@ -93,11 +103,11 @@ c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;gl
 const foot=$('#c-foot'),f2=foot.getContext('2d'),FS=new THREE.Vector2(390,745);
 const sizeW=()=>{{const w=foot.clientWidth||390,h=745,z=Math.min(1,1000/w);FS.set(w,h);foot.width=Math.round(w*z);foot.height=Math.round(h*z)}const w=wave.clientWidth||390;const h=wave.clientHeight||840,z=Math.min(1,1000/w);WU.s.value.set(w,h);wave.width=Math.round(w*z);wave.height=Math.round(h*z)};sizeW();addEventListener('resize',sizeW);
 const hero=$('#c-hero'),scr=$('.orb');
-const serum=clip('#v-hero',hero),mark=clip('#v-end',endC);const vis=new Map([[wave,true],[hero,true],[trio,false],[endC,false],[foot,false]]);const vo=new IntersectionObserver(e=>e.forEach(x=>{vis.set(x.target,x.isIntersecting);const c=x.target===hero?serum:x.target===endC?mark:x.target===trio&&!reduce?{v:tv,play:()=>tv.play().catch(()=>{})}:0;if(c&&c.play)x.isIntersecting?c.play():c.v.pause()}),{rootMargin:'60px'});vo.observe(hero);vo.observe(wave);vo.observe(trio);vo.observe(endC);vo.observe(foot);
+const serum=clip('#v-hero',hero),mark=clip('#v-end',endC);const vis=new Map([[wave,true],[hero,true],[trio,false],[coinS,false],[endC,false],[foot,false]]);const vo=new IntersectionObserver(e=>e.forEach(x=>{vis.set(x.target,x.isIntersecting);const c=x.target===hero?serum:x.target===endC?mark:x.target===trio&&!reduce?{v:tv,play:()=>tv.play().catch(()=>{})}:x.target===coinS&&!reduce?{v:cv0,play:()=>cv0.play().catch(()=>{})}:0;if(c&&c.play)x.isIntersecting?c.play():c.v.pause()}),{rootMargin:'60px'});vo.observe(hero);vo.observe(wave);vo.observe(trio);vo.observe(coinS);vo.observe(endC);vo.observe(foot);
 cam.aspect=1;cam.lookAt(0,0,0);cam.updateProjectionMatrix();
 /* 스크롤 진행도 0→1, 살짝 늦게 따라와 부드럽게 */
 /* 첫 화면 영상이 준비된 뒤에 아래쪽 영상을 받아 둠 */
-let later=()=>{later=()=>{};for(const v of [tv,mark.v])v.preload='auto'};if(!reduce){serum.v.addEventListener('playing',()=>later(),{once:true});setTimeout(()=>later(),5000)}
+let later=()=>{later=()=>{};for(const v of [tv,cv0,mark.v])v.preload='auto'};if(!reduce){serum.v.addEventListener('playing',()=>later(),{once:true});setTimeout(()=>later(),5000)}
 const rise=$('.rise'),hin=$('.hin'),heroS=$('#hero');let q=0,qT=-1;
 const goal=()=>{const r=rise.getBoundingClientRect(),h=heroS.offsetHeight;return clamp((-r.top-Math.max(0,h-innerHeight))/Math.max(1,r.height-h))};
 /* 빛이 가라앉으며 흐려지는 모션은 내려갈 때만. 위로 올리면(back) 첫 화면이 다시 떠오르고, 맨 위에 닿으면 다시 준비 */
@@ -112,7 +122,7 @@ function follow(T){const g=goal(),first=qT<0,dt=first?1:Math.min(.1,Math.max(0,T
 function draw(T){U.t.value=T;if(!reduce)follow(T);if(vis.get(wave)&&!(blank&&q>=1&&!back)){blank=q>=1&&!back;R.setSize(wave.width,wave.height,false);R.render(S3,cam);w2.drawImage(R.domElement,0,0)}
  if(vis.get(hero)&&serum.draw){serum.draw();const p=(serum.v.currentTime/(serum.v.duration||7.2)*7.2+40/30)%7.2;/* 영상은 40번째 장면(정지 이미지와 같은 장면)부터 시작 */scr.style.setProperty('--glow',(ss(3.25,3.8,p)*(1-ss(6.3,6.75,p))*(.7+.3*Math.sin(T*2.4))).toFixed(3))}
  if(vis.get(foot)){const s=WU.s.value,a=WU.q.value,b=WU.bk.value;WU.s.value=FS;WU.q.value=0;WU.bk.value=0;WU.fill.value=1;R.setSize(foot.width,foot.height,false);R.render(S3,cam);f2.drawImage(R.domElement,0,0);WU.s.value=s;WU.q.value=a;WU.bk.value=b;WU.fill.value=0}
- if(vis.get(trio))drawTiles(T);
+ if(vis.get(trio))drawTiles(T);if(vis.get(coinS))drawCoins();
  if(vis.get(endC)&&mark.draw)mark.draw()}
 window.__draw=draw;
 if(reduce){vis.set(trio,true);vis.set(endC,true);vis.set(foot,true);draw(.2);return}
@@ -122,7 +132,7 @@ try{start3D()}catch(e){console.warn('3D를 표시할 수 없어요',e)}
 /* ---------- 스크롤 ---------- */
 const fl=$('.float'),hc=$('.hero .cta'),price=$('#price'),end=$('#end'),c1=$('.c1'),c2=$('.c2'),chev=$('.chev');
 function onS(){const H=innerHeight,p=price.getBoundingClientRect();fl.classList.toggle('on',$('.rise').getBoundingClientRect().bottom<H*.5&&end.getBoundingClientRect().top>H*.72);
-if(!reduce){const k=(p.top+p.height/2-H/2)/H;c1.style.transform=`translateY(${k*-26}px) rotate(${k*24}deg)`;c2.style.transform=`translateY(${k*14}px) rotate(${k*-20}deg)`}}
+if(!reduce){const k=(p.top+p.height/2-H/2)/H;c1.style.transform=`translateY(${k*-26}px) rotate(${k*8}deg)`;c2.style.transform=`translateY(${k*14}px) rotate(${k*-7}deg)`}}
 addEventListener('scroll',onS,{passive:true});addEventListener('resize',onS);onS();
 
 /* 가장 빠른 라이브: 4주 뒤 이후 첫 월요일 */
@@ -143,7 +153,5 @@ text=`안녕하세요. 바비톡 제품 체험단 상담을 신청합니다.\n\n
 $('.fill').style.display='none';$('.ok').hidden=false;form.scrollTop=0;
 const m=document.createElement('a');m.href=`mailto:sales@babitalk.com?subject=${encodeURIComponent('[체험단 상담 신청] '+val('brand').trim())}&body=${encodeURIComponent(text)}`;document.body.append(m);m.click();m.remove()});
 const toast=m=>{const t=$('.toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)};
-const copy=async(s,m)=>{try{await navigator.clipboard.writeText(s);toast(m)}catch{toast('복사하지 못했어요, 직접 선택해 복사해 주세요')}};
-$('#copy').addEventListener('click',()=>copy(text,'신청 내용을 복사했어요'));
 /* 가이드: assets/guide.pdf를 넣고 build.py를 돌리면 data-guide에 주소가 채워짐 */
 document.querySelectorAll('[data-guide]').forEach(b=>b.addEventListener('click',()=>{const u=b.dataset.guide;if(!u)return toast('가이드를 준비하고 있어요');const a=document.createElement('a');a.href=u;a.download='바비톡_체험단_가이드.pdf';document.body.append(a);a.click();a.remove()}));
