@@ -215,7 +215,9 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 .rise{position:relative}.stop{position:absolute;left:0;top:0;width:1px;height:1px}
 @media (min-height:600px){html{scroll-snap-type:y mandatory}.stop,.skip,.target,.places,.proof,.faq,.price,.end{scroll-snap-align:start;scroll-snap-stop:always}}
 /* 질문 박스 위아래 여백: 화면이 클수록 넉넉하게, 병은 남는 만큼 */
-.faq{--qp:22px}
+.faq{--qp:clamp(13px,(100svh - 560px)/8,22px)}
+/* 피그마와 같은 자리에서 줄바꿈. 좁은 폰에서는 자연스럽게 흐르게 */
+@media (max-width:379px){.wb{display:none}}
 .qs{margin-top:24px;gap:10px}
 .qs article{padding:var(--qp) 16px calc(var(--qp) + 1px) 40px;border-radius:18px}.qs article:before{left:17px;top:calc(var(--qp) + 1px)}
 .qs h3{font-size:16px}.qs p{margin-top:6px;text-wrap:pretty;font-size:14px;line-height:1.5}
@@ -258,6 +260,7 @@ figcaption{margin-top:16px;font-size:15px;font-weight:600;color:#cfc8e2;opacity:
 .js .ok h2{animation:blurin .9s ease-out .15s backwards}.js .ok p{animation:blurin .9s ease-out .3s backwards}
 .panel:has(.ok:not([hidden])) .handle:before{width:108px;height:4px;margin-left:-54px}
 
-@media (max-height:640px){.faq{--qp:16px}.qs{margin-top:18px}}
+@media (max-height:760px){.qs{gap:8px}}
+@media (max-height:640px){.faq{--qp:9px;padding-top:16px}.qs{margin-top:14px;gap:6px}.qs p{font-size:13px;line-height:19px;margin-top:4px}}
 /* 웹(넓은 화면): 휴대폰 폭 그대로 가운데에만, 양옆은 밝은 여백 */
 @media (min-width:431px){html,body{background:#f5f4f8}html{scrollbar-gutter:stable}.app{box-shadow:0 0 48px #1b103024}}
